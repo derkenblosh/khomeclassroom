@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Classroom admin</title>
+  <link rel="stylesheet" href="/gate/static/app.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Classroom admin</h1>
+      <p>Kiosk on/off, site requests, and the allow / block / ask list. Sign in with a MeshCentral admin account — this page uses that same login. <a href="/gate/studio/">Lesson Studio</a></p>
+    </header>
+    <div class="card" id="login" hidden>
+      <p>Open <a href="/">MeshCentral</a>, sign in with your classroom admin account, then come back here. You should not need a separate token.</p>
+      <div class="row">
+        <a class="btn" href="/">Sign in at MeshCentral</a>
+        <button id="retryMesh" type="button">I already signed in</button>
+      </div>
+      <details class="token-fallback">
+        <summary>Token fallback</summary>
+        <label for="token">Admin token</label>
+        <input id="token" type="password" autocomplete="current-password" />
+        <div class="row"><button id="saveToken" type="button">Use token</button></div>
+      </details>
+    </div>
+    <div id="app" hidden>
+      <div class="card pending-alert" id="pendingAlert" hidden>
+        <h2>Needs your approval</h2>
+        <p class="muted">These stay here until you allow or block them.</p>
+        <div id="pendingAlertBody"></div>
+      </div>
+      <div class="card">
+        <h2>Devices</h2>
+        <p class="muted"><strong>Control</strong> opens the remote desktop on this page. Refresh screens connects, takes a still, then disconnects. Android may ask to share the screen. <a href="/" target="_blank" rel="noopener">Open full MeshCentral grid</a> · <a href="/gate/install/">Install a device</a></p>
+        <p>Online: <span id="meshOnline">-</span></p>
+        <div class="row">
+          <button id="refreshSnaps" type="button">Refresh screens</button>
+        </div>
+        <p class="muted" id="snapStatus"></p>
+        <div class="device-wall" id="meshDevices"></div>
+        <div id="meshStage" class="mesh-stage" hidden>
+          <div class="mesh-stage-bar">
+            <strong id="meshStageTitle"></strong>
+            <span class="grow"></span>
+            <a id="meshStagePop" class="btn secondary" target="_blank" rel="noopener">Open in MeshCentral</a>
+            <button id="meshStageClose" type="button">Close</button>
+          </div>
+          <iframe id="meshStageFrame" title="Device" allow="fullscreen"></iframe>
+        </div>
+      </div>
+      <nav class="dash-tabs" id="dashTabs" role="tablist" aria-label="Classroom dashboard">
+        <button type="button" class="portal-tab active" data-dash="phone">Phone <span class="pending-badge" id="phoneBadge" hidden></span></button>
+        <button type="button" class="portal-tab" data-dash="watch">Watch</button>
+        <button type="button" class="portal-tab" data-dash="browse">Browsing</button>
+        <button type="button" class="portal-tab" data-dash="rules">Website rules <span class="pending-badge" id="pendingBadge" hidden></span></button>
+      </nav>
+      <section class="dash-panel card active" id="secPhone" data-dash="phone">
+        <h2>Admin for the phone</h2>
+        <p class="muted">Dummy-account phone: <strong>Classroom Phone</strong> is the browser (same site allow / ask / block list as the PC). Play Store can still install apps; opening a new app sends a request here, same as a website. System apps, Play Store, Settings, and the Pixel Watch app stay usable so setup still works.</p>
+        <p>Last report: <span id="phoneLast">none yet</span></p>
+        <p id="phonePending" class="muted"></p>
+        <h3>Installed apps</h3>
+        <table>
+          <thead><tr><th>App</th><th>Installed</th><th>Last used</th><th>Package</th><th>Open</th></tr></thead>
+          <tbody id="phoneApps"></tbody>
+        </table>
+        <div id="phoneEvents"></div>
+      </section>
+      <section class="dash-panel card" id="secWatch" data-dash="watch">
+        <h2>Admin for the watch</h2>
+        <p class="muted">Classroom Watch is a full-screen Gecko browser. Swipe down for the site list, swipe right for back, swipe up for settings. The watch list is only sites the AI marks as watch-usable (library audiobooks, simple players) plus approved YouTube videos — not YouTube browsing. Standalone browsers are banned. Gmail is hidden. Incoming calls are silenced. Watchtastic stays installed.</p>
+        <p>Last report: <span id="watchLast">none yet</span></p>
+        <p id="watchDebug">Wireless debugging: —</p>
+        <div class="row">
+          <button class="ok" id="watchDebugOn" type="button">Enable wireless debugging</button>
+          <button class="amber" id="watchDebugOff" type="button">Disable wireless debugging</button>
+        </div>
+        <p class="muted">Leave debugging off day to day. Enable here when you need ADB; Classroom Watch flips it on Wi‑Fi (about 15 seconds). Pairing is already stored on docker-svr — the port still changes each time.</p>
+        <h3>Website bedtime</h3>
+        <p class="muted">Stops Classroom Watch sites (Libby, etc.) overnight. Times are Pacific.</p>
+        <p id="webHoursState" class="muted">—</p>
+        <div class="row">
+          <label for="webHoursStart">Open</label>
+          <input id="webHoursStart" type="time" value="07:00" />
+          <label for="webHoursEnd">Close</label>
+          <input id="webHoursEnd" type="time" value="21:30" />
+          <button class="ok" id="webHoursSave" type="button">Save bedtime</button>
+          <button class="amber" id="webHoursOff" type="button">Disable</button>
+        </div>
+        <h3>Install an APK</h3>
+        <div id="apkDrop" class="apk-drop" tabindex="0">
+          <p><strong>Drop an APK here</strong> or <label class="apk-browse" for="apkFile">choose a file</label></p>
+          <p class="muted">Wear OS APK, up to 160 MB. Upload turns wireless debugging on, installs when the watch appears, then turns it back off.</p>
+          <input id="apkFile" type="file" accept=".apk,application/vnd.android.package-archive" hidden />
+        </div>
+        <p id="apkStatus" class="muted"></p>
+        <ul id="apkQueue"></ul>
+        <p id="watchBan" class="muted"></p>
+        <p id="watchPending" class="muted"></p>
+        <div id="watchEvents"></div>
+        <h3>Automation log</h3>
+        <ul id="watchLogs"></ul>
+        <table>
+          <thead><tr><th>App</th><th>Installed</th><th>Last used</th><th>Package</th><th>Hours</th><th>Daily min</th><th></th></tr></thead>
+          <tbody id="watchApps"></tbody>
+        </table>
+      </section>
+      <section class="dash-panel card" id="secBrowse" data-dash="browse">
+        <h2>Browsing activity</h2>
+        <p class="muted">Logged from the student Edge extension: each tab visit, when it opened, and how long it stayed open (or still open).</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Site</th>
+                <th>Tab</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody id="browseLog"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="dash-panel card" id="secRules" data-dash="rules">
+        <h2>Website Domain Rules</h2>
+        <h3>Pending requests</h3>
+        <div id="pending"></div>
+        <h3>PC mode</h3>
+        <p>Kiosk for DESKTOP-6RJFNJ4: <span id="kioskState"></span> · Freetime: <span id="freetimeState">off</span></p>
+        <div class="row">
+          <button class="ok" id="kioskOn" type="button">Turn kiosk on</button>
+          <button class="amber" id="kioskOff" type="button">Turn kiosk off</button>
+        </div>
+        <p class="muted">The student PC checks in about once a minute. Assigned Access starts on the <strong>next sign-in</strong> as Kaleb. Always-block rules still apply when kiosk is off. Freetime opens everything except Always-block (and any Freetime-scope blocks) until the timer ends.</p>
+        <div class="freetime-box">
+          <div id="ftAdminRing" class="countdown" hidden></div>
+          <div class="row">
+            <select id="ftMins">
+              <option value="15">15 min</option>
+              <option value="30" selected>30 min</option>
+              <option value="60">60 min</option>
+              <option value="120">120 min</option>
+            </select>
+            <input id="ftCustom" type="number" min="1" max="1440" placeholder="custom min" />
+            <button class="ok" id="ftStart" type="button">Start freetime</button>
+            <button class="rose" id="ftEnd" type="button">End now</button>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" id="enableAdminPush">Enable notifications</button>
+          <span class="muted" id="pushStatus"></span>
+        </div>
+        <h3>Rules</h3>
+        <p class="muted">Click a cell to edit, then tab or click away to save. Categories and the Watch column are filled by AI (Pixel Watch usable: library audio, simple players — not Docs, Canvas, or YouTube browse).</p>
+        <div class="row">
+          <button type="button" id="classifyRules">Classify uncategorized + watch</button>
+          <span class="muted" id="classifyStatus"></span>
+        </div>
+        <label for="ruleFilter">Filter</label>
+        <input id="ruleFilter" type="text" placeholder="Name, domain, category, block / ask / allow, kiosk / freetime / always" />
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><button type="button" class="th-sort" data-sort="enabled">On</button></th>
+                <th><button type="button" class="th-sort" data-sort="note">Name</button></th>
+                <th><button type="button" class="th-sort" data-sort="domain">Domain</button></th>
+                <th><button type="button" class="th-sort" data-sort="category">Category</button></th>
+                <th><button type="button" class="th-sort" data-sort="watch_ok">Watch</button></th>
+                <th><button type="button" class="th-sort" data-sort="mode">Type</button></th>
+                <th><button type="button" class="th-sort" data-sort="applies">Applies</button></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="rules"></tbody>
+          </table>
+        </div>
+        <h3>Rule activity</h3>
+        <p class="muted">Approvals, edits, and deletes tied to each site pattern.</p>
+        <ul id="ruleActivity" class="log-list"></ul>
+        <h3>Add a rule</h3>
+        <label for="pattern">Site</label>
+        <input id="pattern" type="text" placeholder="khanacademy.org" />
+        <label for="note">Name (optional)</label>
+        <input id="note" type="text" placeholder="Leave blank to use the site name" />
+        <label for="newApplies">Applies</label>
+        <select id="newApplies">
+          <option value="kiosk" selected>Kiosk</option>
+          <option value="freetime">Freetime</option>
+          <option value="always">Always</option>
+        </select>
+        <div class="row">
+          <button class="ok" data-mode="allow" type="button">Allow always</button>
+          <button class="amber" data-mode="ask" type="button">Ask each time</button>
+          <button class="rose" data-mode="block" type="button">Block</button>
+        </div>
+      </section>
+    </div>
+  </div>
+  <dialog id="requestModal" class="request-modal">
+    <h2>New request</h2>
+    <p id="requestModalUrl"></p>
+    <div class="row" id="requestModalActions"></div>
+    <div class="row"><button type="button" id="requestModalClose" class="secondary">Dismiss</button></div>
+  </dialog>
+  <script src="/gate/static/notify.js"></script>
+  <script>
+    const tokenInput = document.getElementById("token");
+    tokenInput.value = localStorage.getItem("classroomAdmin") || sessionStorage.getItem("classroomAdmin") || "";
+    function headers() {
+      const h = { "Content-Type": "application/json" };
+      const t = localStorage.getItem("classroomAdmin") || sessionStorage.getItem("classroomAdmin");
+      if (t) h.Authorization = "Bearer " + t;
+      return h;
+    }
+    async function api(path, opts) {
+      const r = await fetch(path, Object.assign({ credentials: "same-origin", headers: headers() }, opts));
+      if (r.status === 401) throw new Error("not signed in");
+      if (!r.ok) throw new Error("request failed");
+      return r.json();
+    }
+    function attr(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+    function waitUntil(fn, ms) {
+      return new Promise((resolve) => {
+        const start = Date.now();
+        const t = setInterval(() => {
+          let ok = false;
+          try { ok = !!fn(); } catch (e) { ok = false; }
+          if (ok) { clearInterval(t); resolve(true); }
+          else if (Date.now() - start > ms) { clearInterval(t); resolve(false); }
+        }, 250);
+      });
+    }
+    function meshWinReady(win) {
+      try {
+        const b = win.document.getElementById("connectbutton1");
+        return !!(b && !b.disabled);
+      } catch (e) { return false; }
+    }
+    function meshDeskCanvas(win) {
+      try {
+        const c = win.document.getElementById("Desk");
+        if (c && c.tagName === "CANVAS" && c.width > 32 && c.height > 32) return c;
+      } catch (e) {}
+      return null;
+    }
+    function meshConnected(win) {
+      try {
+        if (win.desktop && win.desktop.State === 3) return true;
+        const st = win.document.getElementById("deskstatus");
+        if (st && /connected/i.test(st.textContent || "") && !/disconnected/i.test(st.textContent || "")) return true;
+      } catch (e) {}
+      return !!meshDeskCanvas(win);
+    }
+    function meshConnect(win) {
+      try {
+        if (win.connectDesktop) { win.connectDesktop(null, 3); return; }
+      } catch (e) {}
+      try { win.document.getElementById("connectbutton1").click(); } catch (e) {}
+    }
+    function meshDisconnect(win) {
+      try {
+        if (win.connectDesktop) { win.connectDesktop(null, 0); return; }
+      } catch (e) {}
+      try { win.document.getElementById("disconnectbutton1").click(); } catch (e) {}
+    }
+    function autoConnectFrame(iframe, keep) {
+      return waitUntil(() => {
+        try { return meshWinReady(iframe.contentWindow); } catch (e) { return false; }
+      }, 18000).then((ok) => {
+        if (!ok) return false;
+        meshConnect(iframe.contentWindow);
+        return waitUntil(() => {
+          try { return meshConnected(iframe.contentWindow); } catch (e) { return false; }
+        }, 22000);
+      }).then((ok) => {
+        if (!keep && iframe.contentWindow) {
+          /* caller decides when to disconnect */
+        }
+        return ok;
+      });
+    }
+    let snapBusy = false;
+    const snapQueue = [];
+    function captureDeskStill(card) {
+      return new Promise((resolve) => {
+        const stage = document.getElementById("meshStageFrame");
+        const stageWin = (!document.getElementById("meshStage").hidden && stage.contentWindow) ? stage.contentWindow : null;
+        if (stageWin && meshConnected(stageWin)) {
+          const c = meshDeskCanvas(stageWin);
+          if (c) {
+            try { resolve(c.toDataURL("image/jpeg", 0.62)); return; } catch (e) {}
+          }
+        }
+        const frame = document.createElement("iframe");
+        frame.className = "snap-iframe";
+        frame.title = "snapshot";
+        document.body.appendChild(frame);
+        const finish = (url) => {
+          try { meshDisconnect(frame.contentWindow); } catch (e) {}
+          setTimeout(() => {
+            try { frame.src = "about:blank"; } catch (e) {}
+            frame.remove();
+            resolve(url);
+          }, 500);
+        };
+        frame.onload = () => {
+          autoConnectFrame(frame, false).then((ok) => {
+            if (!ok) return finish(null);
+            setTimeout(() => {
+              try {
+                const c = meshDeskCanvas(frame.contentWindow);
+                finish(c ? c.toDataURL("image/jpeg", 0.62) : null);
+              } catch (e) { finish(null); }
+            }, 1400);
+          });
+        };
+        frame.src = card.dataset.control;
+      });
+    }
+    async function runSnapQueue() {
+      if (snapBusy) return;
+      snapBusy = true;
+      while (snapQueue.length) {
+        const card = snapQueue.shift();
+        card.dataset.snapping = "";
+        if (card.querySelector(".dev-off")) continue;
+        const wrap = card.querySelector(".device-snap-wrap");
+        wrap.querySelector(".device-snap-msg").textContent = "Connecting for still…";
+        wrap.classList.remove("ok");
+        const url = await captureDeskStill(card);
+        if (url) {
+          const img = card.querySelector("img.device-snap");
+          img.src = url;
+          wrap.classList.add("ok");
+        } else {
+          wrap.querySelector(".device-snap-msg").textContent = "No still. Use Control.";
+        }
+      }
+      snapBusy = false;
+    }
+    function bindSnap(img) {
+      const wrap = img.closest(".device-snap-wrap");
+      img.onload = () => wrap.classList.add("ok");
+      img.onerror = () => wrap.classList.remove("ok");
+    }
+    function cardFor(root, nodeId) {
+      return Array.from(root.querySelectorAll(".device-card")).find((c) => c.dataset.node === nodeId);
+    }
+    function loadSnap(card) {
+      if (card.dataset.snapping === "1") return;
+      card.dataset.snapping = "1";
+      snapQueue.push(card);
+      runSnapQueue();
+    }
+    function openStage(url, title, popUrl) {
+      const stage = document.getElementById("meshStage");
+      const frame = document.getElementById("meshStageFrame");
+      document.getElementById("meshStageTitle").textContent = title;
+      document.getElementById("meshStagePop").href = popUrl || url;
+      frame.onload = () => {
+        autoConnectFrame(frame, true);
+      };
+      frame.src = url;
+      stage.hidden = false;
+      stage.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+    function closeStage() {
+      const frame = document.getElementById("meshStageFrame");
+      try { meshDisconnect(frame.contentWindow); } catch (e) {}
+      document.getElementById("meshStage").hidden = true;
+      setTimeout(() => { frame.src = "about:blank"; }, 300);
+    }
+    function upsertDeviceCard(d) {
+      const root = document.getElementById("meshDevices");
+      let card = cardFor(root, d.id);
+      const seen = d.last_seen_ms ? new Date(d.last_seen_ms).toLocaleString() : "unknown";
+      const st = d.online
+        ? "<span class='dev-on'>Online</span>"
+        : "<span class='dev-off'>Offline</span>";
+      if (!card) {
+        card = document.createElement("article");
+        card.className = "device-card";
+        card.dataset.node = d.id;
+        card.innerHTML =
+          "<div class='device-snap-wrap'>" +
+            "<img class='device-snap' alt='' />" +
+            "<div class='device-snap-msg'>No still yet.</div>" +
+          "</div>" +
+          "<div class='device-meta'>" +
+            "<strong class='dev-name'></strong>" +
+            "<p class='dev-status'></p>" +
+            "<p class='muted dev-os'></p>" +
+            "<p class='muted android-note' hidden>Android: see the screen only. Files and notifications still work in MeshCentral.</p>" +
+            "<div class='row'>" +
+              "<button type='button' class='ok control-btn'>Control</button>" +
+            "</div>" +
+          "</div>";
+        root.appendChild(card);
+        bindSnap(card.querySelector("img.device-snap"));
+      }
+      card.dataset.name = d.name;
+      card.dataset.platform = d.platform || "";
+      card.dataset.control = d.control_url;
+      card.dataset.controlFull = d.control_full_url || d.control_url;
+      card.dataset.deskSnap = d.desk_snap ? "1" : "0";
+      card.querySelector(".dev-name").textContent = d.name;
+      card.querySelector(".dev-status").innerHTML = st + " · " + seen;
+      card.querySelector(".dev-os").textContent = (d.os || d.platform || "") + (d.ip ? " · " + d.ip : "");
+      card.querySelector(".android-note").hidden = d.platform !== "android";
+      const wrap = card.querySelector(".device-snap-wrap");
+      const img = card.querySelector("img.device-snap");
+      if (!d.online) {
+        wrap.classList.remove("ok");
+        wrap.querySelector(".device-snap-msg").textContent = "Offline";
+        img.removeAttribute("src");
+      } else if (!img.getAttribute("src") && card.dataset.snapping !== "1") {
+        loadSnap(card);
+      }
+    }
+    const MODE_ORDER = { block: 0, ask: 1, once: 2, allow: 3 };
+    let rulesCache = [];
+    let ruleSort = "default";
+    let ruleSortDir = 1;
+    let shownRequestIds = null;
+    let ftUntil = 0;
+    let ftDuration = 1;
+
+    function sectionKey(name) {
+      return "classroom.admin.section." + name;
+    }
+    function bindSections() {
+      document.querySelectorAll("details.admin-section").forEach((el) => {
+        const name = el.dataset.section;
+        const saved = localStorage.getItem(sectionKey(name));
+        el.open = saved === "1";
+        el.addEventListener("toggle", () => {
+          localStorage.setItem(sectionKey(name), el.open ? "1" : "0");
+        });
+      });
+    }
+    function domainOf(pattern) {
+      return String(pattern || "")
+        .replace(/^https?:\/\/\[\*\.\]/, "")
+        .replace(/^https?:\/\//, "")
+        .replace(/^www\./, "");
+    }
+    function sortedRules(list) {
+      const q = (document.getElementById("ruleFilter").value || "").trim().toLowerCase();
+      let rows = (list || []).slice();
+      if (q) {
+        rows = rows.filter((r) => {
+          const blob = [r.note, r.pattern, domainOf(r.pattern), r.category, r.mode, r.applies, r.watch_ok === 1 ? "watch" : "", r.enabled ? "on" : "off"].join(" ").toLowerCase();
+          return blob.includes(q);
+        });
+      }
+      const dir = ruleSortDir;
+      rows.sort((a, b) => {
+        const nameA = (a.note || "").toLowerCase();
+        const nameB = (b.note || "").toLowerCase();
+        const domA = domainOf(a.pattern).toLowerCase();
+        const domB = domainOf(b.pattern).toLowerCase();
+        const modeA = MODE_ORDER[a.mode] ?? 9;
+        const modeB = MODE_ORDER[b.mode] ?? 9;
+        let cmp = 0;
+        if (ruleSort === "note") cmp = nameA.localeCompare(nameB);
+        else if (ruleSort === "domain") cmp = domA.localeCompare(domB);
+        else if (ruleSort === "mode") cmp = modeA - modeB;
+        else if (ruleSort === "applies") cmp = String(a.applies).localeCompare(String(b.applies));
+        else if (ruleSort === "category") cmp = String(a.category || "").localeCompare(String(b.category || ""));
+        else if (ruleSort === "watch_ok") cmp = Number(a.watch_ok ?? -1) - Number(b.watch_ok ?? -1);
+        else if (ruleSort === "enabled") cmp = (b.enabled ? 1 : 0) - (a.enabled ? 1 : 0);
+        else {
+          cmp = nameA.localeCompare(nameB);
+          if (!cmp) cmp = domA.localeCompare(domB);
+          if (!cmp) cmp = modeA - modeB;
+        }
+        return cmp * dir;
+      });
+      return rows;
+    }
+    function applyOpts(value, options) {
+      return options.map((m) =>
+        "<option value='" + m + "'" + (m === value ? " selected" : "") + ">" + m + "</option>"
+      ).join("");
+    }
+    function renderRules(list) {
+      if (list) rulesCache = list;
+      const tb = document.getElementById("rules");
+      if (tb.contains(document.activeElement)) return;
+      const modes = ["allow", "ask", "once", "block"];
+      const applies = ["kiosk", "freetime", "always"];
+      tb.innerHTML = sortedRules(rulesCache).map((r) => {
+        const required = !!r.required;
+        const dis = required ? " disabled" : "";
+        return "<tr class='rule-" + attr(r.mode) + (r.enabled ? "" : " rule-off") + "' data-pattern='" + attr(r.pattern) + "' data-required='" + (required ? "1" : "0") + "'>" +
+          "<td><input type='checkbox' class='cell' data-field='enabled'" + (r.enabled ? " checked" : "") + dis + " /></td>" +
+          "<td><input class='cell' data-field='note' value='" + attr(r.note || "") + "' /></td>" +
+          "<td><input class='cell' data-field='pattern' value='" + attr(r.pattern) + "'" + dis + " /></td>" +
+          "<td><span class='rule-cat'>" + attr(r.category || "—") + "</span></td>" +
+          "<td><select class='cell' data-field='watch_ok'>" +
+            "<option value=''" + (r.watch_ok == null ? " selected" : "") + ">—</option>" +
+            "<option value='1'" + (r.watch_ok === 1 ? " selected" : "") + ">yes</option>" +
+            "<option value='0'" + (r.watch_ok === 0 ? " selected" : "") + ">no</option>" +
+          "</select></td>" +
+          "<td><select class='cell' data-field='mode'" + dis + ">" + applyOpts(r.mode, modes) + "</select></td>" +
+          "<td><select class='cell' data-field='applies'" + dis + ">" + applyOpts(r.applies || "kiosk", applies) + "</select></td>" +
+          "<td class='rule-actions'>" + (required ? "<span class='muted'>required</span>" : "<button type='button' class='rose' data-del>Delete</button>") + "</td></tr>";
+      }).join("");
+    }
+    async function saveRuleRow(tr) {
+      const pattern = tr.dataset.pattern;
+      const newPattern = tr.querySelector("[data-field=pattern]").value.trim();
+      const mode = tr.querySelector("[data-field=mode]").value;
+      const note = tr.querySelector("[data-field=note]").value;
+      const enabled = tr.querySelector("[data-field=enabled]").checked;
+      const applies = tr.querySelector("[data-field=applies]").value;
+      const watchRaw = tr.querySelector("[data-field=watch_ok]").value;
+      const watch_ok = watchRaw === "" ? null : Number(watchRaw);
+      if (!newPattern) return;
+      const data = await api("/gate/api/v1/rules", {
+        method: "PATCH",
+        body: JSON.stringify({ pattern, new_pattern: newPattern, mode, note, enabled, applies, watch_ok }),
+      });
+      if (data.rule && data.rule.pattern) tr.dataset.pattern = data.rule.pattern;
+      if (data.rules) rulesCache = data.rules;
+    }
+    function formatTs(ts) {
+      if (!ts) return "—";
+      const d = new Date(Number(ts) * 1000);
+      return d.toLocaleString();
+    }
+    function formatDuration(sec, openedAt) {
+      if (sec != null && sec >= 0) {
+        if (sec < 60) return sec + "s";
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return m + "m " + s + "s";
+      }
+      if (openedAt) {
+        const live = Math.max(0, Math.round(Date.now() / 1000 - Number(openedAt)));
+        return formatDuration(live, null) + " (open)";
+      }
+      return "—";
+    }
+    function renderBrowseLog(events) {
+      const tb = document.getElementById("browseLog");
+      const rows = events || [];
+      if (!rows.length) {
+        tb.innerHTML = "<tr><td colspan='4' class='muted'>No browsing logged yet. Update the Edge extension on the student PC.</td></tr>";
+        return;
+      }
+      tb.innerHTML = rows.map((ev) => {
+        let host = ev.host || "";
+        try { host = new URL(ev.url).hostname; } catch (e) {}
+        return "<tr><td>" + attr(formatTs(ev.opened_at)) + "</td>" +
+          "<td><code>" + attr(host || ev.url) + "</code><br><span class='muted'>" + attr(ev.url) + "</span></td>" +
+          "<td>" + attr(ev.tab_id != null ? String(ev.tab_id) : "—") + "</td>" +
+          "<td>" + attr(formatDuration(ev.duration_sec, ev.opened_at)) + "</td></tr>";
+      }).join("");
+    }
+    function renderRuleActivity(events) {
+      const ul = document.getElementById("ruleActivity");
+      const rows = events || [];
+      if (!rows.length) {
+        ul.innerHTML = "<li class='muted'>No rule activity yet.</li>";
+        return;
+      }
+      ul.innerHTML = rows.map((ev) => {
+        const bits = [ev.action];
+        if (ev.decision) bits.push(ev.decision);
+        if (ev.mode) bits.push(ev.mode);
+        if (ev.applies) bits.push(ev.applies);
+        return "<li><strong>" + attr(formatTs(ev.created_at)) + "</strong> " +
+          attr(bits.join(" · ")) + " — <code>" + attr(ev.pattern) + "</code>" +
+          (ev.note ? (" · " + attr(ev.note)) : "") +
+          (ev.detail ? (" <span class='muted'>" + attr(ev.detail) + "</span>") : "") +
+          "</li>";
+      }).join("");
+    }
+    function requestButtons(row, kind) {
+      const k = kind || row._kind || "site";
+      return "<div class='row'>" +
+        "<button class='ok' data-id='" + row.id + "' data-kind='" + k + "' data-d='allow_always'>Allow always</button>" +
+        "<button data-id='" + row.id + "' data-kind='" + k + "' data-d='allow_once'>Allow once (2h)</button>" +
+        "<button class='ft' data-id='" + row.id + "' data-kind='" + k + "' data-d='freetime_only'>Freetime only</button>" +
+        "<button class='amber' data-id='" + row.id + "' data-kind='" + k + "' data-d='ask'>Ask each time</button>" +
+        "<button class='rose' data-id='" + row.id + "' data-kind='" + k + "' data-d='block'>Block</button>" +
+      "</div>";
+    }
+    function requestKey(row) {
+      return (row._kind || "site") + ":" + row.id;
+    }
+    function requestLabel(row) {
+      if (row._kind === "youtube") {
+        return (row.title || row.video_id || "YouTube video") +
+          (row.summary ? (" — " + row.summary) : "");
+      }
+      if (row._kind === "app") {
+        return (row.label || row.package) + " — " + (row.reason === "open" ? "open app" : "install") +
+          (row.device ? (" (" + row.device + ")") : "");
+      }
+      return row.url;
+    }
+    function decidePath(kind, id) {
+      if (kind === "youtube") return "/gate/api/v1/youtube/requests/" + id + "/decide";
+      if (kind === "app") return "/gate/api/v1/app/requests/" + id + "/decide";
+      return "/gate/api/v1/requests/" + id + "/decide";
+    }
+    function requestHtml(row) {
+      if (row._kind === "youtube") {
+        const thumb = row.thumbnail || ("https://i.ytimg.com/vi/" + row.video_id + "/hqdefault.jpg");
+        return "<p><img src='" + attr(thumb) + "' alt='' style='max-width:160px;border-radius:8px;'><br>" +
+          "<strong>" + attr(row.title || row.video_id) + "</strong><br>" +
+          "<span class='muted'>" + attr(row.summary || "") + "</span><br>" +
+          "<span class='muted'>YouTube #" + row.id + "</span></p>" +
+          requestButtons(row, "youtube");
+      }
+      if (row._kind === "app") {
+        return "<p><strong>" + attr(row.label || row.package) + "</strong> · " +
+          attr(row.reason === "open" ? "open" : "install") + "<br>" +
+          "<code>" + attr(row.package) + "</code><br>" +
+          "<span class='muted'>" + attr(row.device || "") + " #" + row.id + "</span></p>" +
+          requestButtons(row, "app");
+      }
+      return "<p><code>" + attr(row.url) + "</code><br><span class='muted'>#" + row.id + "</span></p>" +
+        requestButtons(row, "site");
+    }
+    function requestAlertHtml(row) {
+      if (row._kind === "youtube") {
+        const thumb = row.thumbnail || ("https://i.ytimg.com/vi/" + row.video_id + "/hqdefault.jpg");
+        return "<div class='yt-pending-card'>" +
+          "<img src='" + attr(thumb) + "' alt=''>" +
+          "<div><strong>" + attr(row.title || row.video_id) + "</strong>" +
+          "<p class='muted'>" + attr(row.summary || "") + "</p>" +
+          requestButtons(row, "youtube") + "</div></div>";
+      }
+      if (row._kind === "app") {
+        return "<div class='yt-pending-card'><div><strong>" + attr(row.label || row.package) + "</strong>" +
+          "<p class='muted'>" + attr(row.reason === "open" ? "Wants to open" : "Installed") +
+          " · " + attr(row.package) + "</p>" +
+          requestButtons(row, "app") + "</div></div>";
+      }
+      return "<div class='yt-pending-card'><div><code>" + attr(row.url) + "</code><br>" +
+        "<span class='muted'>Site #" + row.id + "</span><br>" +
+        requestButtons(row, "site") + "</div></div>";
+    }
+    function showRequestModal(row) {
+      const dlg = document.getElementById("requestModal");
+      document.getElementById("requestModalUrl").textContent = requestLabel(row);
+      document.getElementById("requestModalActions").innerHTML = requestButtons(row);
+      if (typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+    }
+    function selectDash(name) {
+      document.querySelectorAll("#dashTabs .portal-tab").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.dash === name);
+      });
+      document.querySelectorAll(".dash-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.dataset.dash === name);
+      });
+      try { sessionStorage.setItem("classroomDashTab", name); } catch (e) {}
+    }
+    function tickFreetimeUi() {
+      const ft = {
+        active: ftUntil > Date.now() / 1000,
+        remaining: Math.max(0, Math.floor(ftUntil - Date.now() / 1000)),
+        duration: ftDuration,
+      };
+      classroomRenderCountdown(document.getElementById("ftAdminRing"), ft);
+      const st = document.getElementById("freetimeState");
+      if (!st) return;
+      if (ft.active) {
+        st.textContent = "ON · " + classroomFmtRemain(ft.remaining);
+        st.className = "kiosk-on";
+      } else {
+        st.textContent = "off";
+        st.className = "kiosk-off";
+      }
+    }
+    async function refresh() {
+      const state = await api("/gate/api/v1/admin/state");
+      const k = document.getElementById("kioskState");
+      k.textContent = state.kiosk ? "ON" : "OFF";
+      k.className = state.kiosk ? "kiosk-on" : "kiosk-off";
+      const ft = state.freetime || {};
+      ftUntil = Number(ft.until || 0);
+      ftDuration = Number(ft.duration || ft.remaining || 1) || 1;
+      tickFreetimeUi();
+      const pending = await api("/gate/api/v1/requests?status=pending");
+      let ytPending = { requests: [] };
+      let appPending = { requests: [] };
+      try {
+        ytPending = await api("/gate/api/v1/youtube/requests?status=pending");
+      } catch (e) {}
+      try {
+        appPending = await api("/gate/api/v1/app/requests?status=pending");
+      } catch (e) {}
+      const sitePending = (state.pending && state.pending.site_requests) || pending.requests || [];
+      const ytReqs = (state.pending && state.pending.youtube_requests) || ytPending.requests || [];
+      const appReqs = (state.pending && state.pending.app_requests) || appPending.requests || [];
+      const rules = await api("/gate/api/v1/rules");
+      try {
+        const mesh = await api("/gate/api/v1/mesh/devices");
+        document.getElementById("meshOnline").textContent = (mesh.online || 0) + " of " + (mesh.count || 0);
+        const rows = mesh.devices || [];
+        const root = document.getElementById("meshDevices");
+        if (!rows.length) {
+          root.innerHTML = "<p class='muted'>No Mesh agents yet. Install from <a href='/gate/install/'>the install page</a>.</p>";
+        } else {
+          if (!root.querySelector(".device-card")) root.innerHTML = "";
+          const keep = new Set(rows.map((d) => d.id));
+          rows.forEach(upsertDeviceCard);
+          root.querySelectorAll(".device-card").forEach((c) => {
+            if (!keep.has(c.dataset.node)) c.remove();
+          });
+        }
+      } catch (e) {
+        document.getElementById("meshOnline").textContent = "unavailable";
+      }
+      const box = document.getElementById("pending");
+      const pendingRows = sitePending.map((row) => Object.assign({ _kind: "site" }, row))
+        .concat(ytReqs.map((row) => Object.assign({ _kind: "youtube" }, row)))
+        .concat(appReqs.map((row) => Object.assign({ _kind: "app" }, row)));
+      const alert = document.getElementById("pendingAlert");
+      const alertBody = document.getElementById("pendingAlertBody");
+      if (pendingRows.length) {
+        alert.hidden = false;
+        alertBody.innerHTML = pendingRows.map((row) => requestAlertHtml(row)).join("");
+        document.title = "(" + pendingRows.length + ") Classroom admin";
+        if (appReqs.length && !sitePending.length && !ytReqs.length) selectDash("phone");
+        else if (sitePending.length || ytReqs.length) selectDash("rules");
+      } else {
+        alert.hidden = true;
+        alertBody.innerHTML = "";
+        document.title = "Classroom admin";
+      }
+      const badge = document.getElementById("pendingBadge");
+      if (sitePending.length + ytReqs.length) {
+        badge.hidden = false;
+        badge.textContent = String(sitePending.length + ytReqs.length);
+      } else {
+        badge.hidden = true;
+      }
+      const phoneBadge = document.getElementById("phoneBadge");
+      if (appReqs.length) {
+        phoneBadge.hidden = false;
+        phoneBadge.textContent = String(appReqs.length);
+      } else {
+        phoneBadge.hidden = true;
+      }
+      if (!pendingRows.length) box.innerHTML = "<p class='muted'>None right now.</p>";
+      else {
+        box.innerHTML = pendingRows.map((row) => requestHtml(row)).join("<hr>");
+      }
+      const ids = new Set(pendingRows.map((r) => requestKey(r)));
+      if (shownRequestIds === null) shownRequestIds = new Set();
+      pendingRows.forEach((row) => {
+        const key = requestKey(row);
+        if (shownRequestIds.has(key)) return;
+        shownRequestIds.add(key);
+        showRequestModal(row);
+      });
+      shownRequestIds.forEach((id) => { if (!ids.has(id)) shownRequestIds.delete(id); });
+      renderRules(rules.rules);
+      renderBrowseLog(state.browse_log || []);
+      renderRuleActivity(state.rule_activity || []);
+      try {
+        const watch = await api("/gate/api/v1/watch");
+        const dev = (watch.devices || [])[0];
+        const lastEl = document.getElementById("watchLast");
+        if (dev) {
+          lastEl.textContent = dev.device + " · " + new Date(dev.last_report * 1000).toLocaleString() +
+            " · " + dev.app_count + " apps";
+        } else {
+          lastEl.textContent = "none yet";
+        }
+        const dbg = document.getElementById("watchDebug");
+        const reported = dev && dev.adb_wifi != null ? (dev.adb_wifi ? "on" : "off") : "unknown";
+        const grant = dev && dev.secure_settings != null
+          ? (dev.secure_settings ? "remote grant ok" : "need ADB permission grant")
+          : "grant unknown";
+        const want = watch.wireless_debug;
+        const wantText = want == null ? "leave as-is" : (want ? "on" : "off");
+        dbg.textContent = "Wireless debugging: desired " + wantText +
+          " · watch reports " + reported + " · " + grant;
+        const wh = watch.web_hours || {};
+        const whEl = document.getElementById("webHoursState");
+        if (wh.enabled) {
+          whEl.textContent = "Bedtime on · open " + (wh.start || "?") + " · close " + (wh.end || "?") +
+            " · now " + (wh.open ? "OPEN" : "CLOSED") + " (" + (wh.timezone || "Pacific") + ")";
+        } else {
+          whEl.textContent = "Bedtime off — websites always available";
+        }
+        if (document.activeElement !== document.getElementById("webHoursStart") &&
+            document.activeElement !== document.getElementById("webHoursEnd")) {
+          if (wh.start) document.getElementById("webHoursStart").value = wh.start;
+          if (wh.end) document.getElementById("webHoursEnd").value = wh.end;
+        }
+        const apkQueue = document.getElementById("apkQueue");
+        const apks = watch.apks || [];
+        if (!apks.length) apkQueue.innerHTML = "<li class='muted'>No APKs queued.</li>";
+        else apkQueue.innerHTML = apks.map((a) => {
+          const when = a.created ? new Date(a.created * 1000).toLocaleString() : "";
+          const err = a.error ? " — " + attr(a.error) : "";
+          return "<li><strong>" + attr(a.name) + "</strong> · " + attr(a.status) +
+            " · " + Math.round((a.size || 0) / 1024) + " KB · " + attr(when) + err +
+            " <button type='button' class='secondary apk-del' data-id='" + attr(a.id) + "'>Remove</button></li>";
+        }).join("");
+        const banEl = document.getElementById("watchBan");
+        const banned = watch.banned_packages || [];
+        const alerts = (watch.ban_alerts || []).filter((a) => a.last_alert);
+        banEl.textContent = "Never allowed: " + banned.join(", ");
+        if (alerts.length) {
+          banEl.textContent += " · last alert " + new Date(alerts[0].last_alert * 1000).toLocaleString() +
+            " (" + (alerts[0].package || "") + ")";
+        }
+        const pendingUn = watch.pending_uninstall || [];
+        const pendingEl = document.getElementById("watchPending");
+        pendingEl.textContent = pendingUn.length
+          ? ("Queued hide/uninstall: " + pendingUn.map((p) => p.label || p.package).join(", "))
+          : "Queued hide/uninstall: none";
+        const fmt = (v) => v ? new Date(v * 1000).toLocaleString() : "";
+        const ours = "org.khome.classroom.watch";
+        const limitBy = {};
+        (watch.limits || []).forEach((l) => { limitBy[l.package] = l; });
+        const queued = new Set(pendingUn.map((p) => p.package));
+        const watchApps = document.getElementById("watchApps");
+        const editing = document.activeElement && watchApps.contains(document.activeElement);
+        if (!editing) {
+          watchApps.innerHTML = (watch.apps || []).filter((a) => !a.system).slice(0, 80).map((a) => {
+            const lim = limitBy[a.package] || {};
+            const isOurs = a.package === ours;
+            const q = queued.has(a.package);
+            const daily = lim.daily_limit_min == null ? "" : lim.daily_limit_min;
+            return "<tr data-pkg=\"" + attr(a.package) + "\" data-label=\"" + attr(a.label || a.package) + "\">" +
+              "<td>" + attr(a.label || a.package) + (q ? " <span class='muted'>queued</span>" : "") + "</td>" +
+              "<td>" + fmt(a.installed_at) + "</td><td>" + fmt(a.last_used) + "</td>" +
+              "<td><code>" + attr(a.package) + "</code></td>" +
+              "<td><input type='time' class='win-start' value='" + attr(lim.window_start || "") + "' />" +
+              " – <input type='time' class='win-end' value='" + attr(lim.window_end || "") + "' /></td>" +
+              "<td><input type='number' class='daily-min' min='0' step='1' placeholder='min' value='" + daily + "' /></td>" +
+              "<td class='rule-actions'>" +
+                "<label class='muted'><input type='checkbox' class='blocked'" + (lim.blocked ? " checked" : "") + " /> never</label> " +
+                "<button type='button' class='secondary watch-save'>Save</button> " +
+                "<button type='button' class='secondary watch-clear'>Clear</button> " +
+                (isOurs ? "" : "<button type='button' class='rose watch-un'>Hide / uninstall</button>") +
+              "</td></tr>";
+          }).join("");
+        }
+        const ev = document.getElementById("watchEvents");
+        if (!(watch.events || []).length) ev.innerHTML = "<p class='muted'>No app-open events yet. Enable usage access on the watch.</p>";
+        else ev.innerHTML = "<p class='muted'>Recent: " + watch.events.slice(0, 12).map((e) =>
+          e.type + " " + e.package + " " + fmt(e.at_ts)
+        ).join(" · ") + "</p>";
+        const logsEl = document.getElementById("watchLogs");
+        const logs = watch.automation_logs || [];
+        if (!logs.length) logsEl.innerHTML = "<li class='muted'>No automation runs yet.</li>";
+        else logsEl.innerHTML = logs.map((row) => {
+          const cls = row.level === "alert" ? "log-alert" : "log-info";
+          const when = row.created_at ? new Date(row.created_at * 1000).toLocaleString() : "";
+          return "<li class='" + cls + "'><strong>" + attr(when) + "</strong> " + attr(row.message || "") + "</li>";
+        }).join("");
+      } catch (e) {
+        document.getElementById("watchLast").textContent = "unavailable";
+      }
+      try {
+        const phone = await api("/gate/api/v1/phone");
+        const dev = (phone.devices || [])[0];
+        const lastEl = document.getElementById("phoneLast");
+        if (dev) {
+          lastEl.textContent = (dev.device || "phone") + " · " + new Date(dev.last_report * 1000).toLocaleString() +
+            " · " + dev.app_count + " apps";
+        } else {
+          lastEl.textContent = "none yet — install Classroom Phone and grant usage access";
+        }
+        const allowBy = {};
+        (phone.app_allow || []).forEach((a) => { allowBy[a.device + "\0" + a.package] = a; allowBy[a.package] = a; });
+        const pendingApps = phone.pending_app_requests || [];
+        const pendingEl = document.getElementById("phonePending");
+        pendingEl.textContent = pendingApps.length
+          ? ("Waiting for approval: " + pendingApps.map((p) => p.label || p.package).join(", "))
+          : "No pending app requests.";
+        const fmt = (v) => v ? new Date(v * 1000).toLocaleString() : "";
+        const ours = "org.khome.classroom.phone";
+        const phoneApps = document.getElementById("phoneApps");
+        phoneApps.innerHTML = (phone.apps || []).filter((a) => !a.system || a.package === ours).slice(0, 120).map((a) => {
+          const pol = allowBy[a.package] || {};
+          let open = "needs approval";
+          if (a.package === ours) open = "always (browser)";
+          else if (pol.mode === "allow") open = "allowed";
+          else if (pol.mode === "block") open = "blocked";
+          else if (pol.mode === "once") open = pol.expired ? "once expired" : "allowed 2h";
+          else if (pol.mode === "ask") open = pol.expired ? "ask again" : "ask (session)";
+          else if (pol.mode === "freetime") open = "freetime only";
+          return "<tr><td>" + attr(a.label || a.package) + "</td>" +
+            "<td>" + fmt(a.installed_at) + "</td><td>" + fmt(a.last_used) + "</td>" +
+            "<td><code>" + attr(a.package) + "</code></td>" +
+            "<td>" + attr(open) + "</td></tr>";
+        }).join("") || "<tr><td colspan='5' class='muted'>No phone report yet.</td></tr>";
+        const ev = document.getElementById("phoneEvents");
+        if (!(phone.events || []).length) ev.innerHTML = "<p class='muted'>No app-open events yet. Enable usage access on the phone.</p>";
+        else ev.innerHTML = "<p class='muted'>Recent: " + phone.events.slice(0, 12).map((e) =>
+          e.type + " " + e.package + " " + fmt(e.at_ts)
+        ).join(" · ") + "</p>";
+      } catch (e) {
+        document.getElementById("phoneLast").textContent = "unavailable";
+      }
+    }
+    function showApp() {
+      document.getElementById("login").hidden = true;
+      document.getElementById("app").hidden = false;
+    }
+    function showLogin() {
+      document.getElementById("login").hidden = false;
+      document.getElementById("app").hidden = true;
+    }
+    async function boot() {
+      try {
+        await api("/gate/api/v1/admin/whoami");
+        showApp();
+        classroomEnsurePush("admin", () => {
+          const h = {};
+          const t = localStorage.getItem("classroomAdmin") || sessionStorage.getItem("classroomAdmin");
+          if (t) h.Authorization = "Bearer " + t;
+          return h;
+        }).catch(() => {});
+        await refresh();
+      } catch (e) {
+        showLogin();
+      }
+    }
+    document.getElementById("dashTabs").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-dash]");
+      if (!btn) return;
+      selectDash(btn.dataset.dash);
+    });
+    try {
+      const saved = sessionStorage.getItem("classroomDashTab");
+      if (saved) selectDash(saved);
+    } catch (e) {}
+    document.getElementById("retryMesh").onclick = () => boot();
+    document.getElementById("saveToken").onclick = async () => {
+      const t = tokenInput.value.trim();
+      localStorage.setItem("classroomAdmin", t);
+      sessionStorage.setItem("classroomAdmin", t);
+      try {
+        await api("/gate/api/v1/admin/whoami");
+        showApp();
+        await refresh();
+      } catch (e) {
+        alert("Token was rejected.");
+      }
+    };
+    document.getElementById("refreshSnaps").onclick = () => {
+      const status = document.getElementById("snapStatus");
+      status.textContent = "Connecting, capturing stills, then disconnecting.";
+      document.querySelectorAll(".device-card").forEach((card) => {
+        if (card.querySelector(".dev-off")) return;
+        card.dataset.snapping = "";
+        loadSnap(card);
+      });
+      setTimeout(() => { status.textContent = ""; }, 20000);
+    };
+    document.getElementById("meshStageClose").onclick = closeStage;
+    document.getElementById("meshDevices").addEventListener("click", (ev) => {
+      const card = ev.target.closest(".device-card");
+      if (!card) return;
+      if (ev.target.closest(".control-btn") || ev.target.closest(".device-snap-wrap")) {
+        openStage(card.dataset.control, card.dataset.name + " screen", card.dataset.controlFull);
+      }
+    });
+    document.getElementById("kioskOn").onclick = () => api("/gate/api/v1/kiosk", { method: "POST", body: JSON.stringify({ kiosk: true }) }).then(refresh);
+    document.getElementById("kioskOff").onclick = () => api("/gate/api/v1/kiosk", { method: "POST", body: JSON.stringify({ kiosk: false }) }).then(refresh);
+    document.getElementById("ftStart").onclick = () => {
+      const custom = document.getElementById("ftCustom").value.trim();
+      const minutes = custom ? parseInt(custom, 10) : parseInt(document.getElementById("ftMins").value, 10);
+      return api("/gate/api/v1/freetime", { method: "POST", body: JSON.stringify({ minutes }) }).then(refresh);
+    };
+    document.getElementById("ftEnd").onclick = () => api("/gate/api/v1/freetime", { method: "POST", body: JSON.stringify({ end: true }) }).then(refresh);
+    document.getElementById("enableAdminPush").onclick = () => classroomEnsurePush("admin", () => {
+      const h = {};
+      const t = localStorage.getItem("classroomAdmin") || sessionStorage.getItem("classroomAdmin");
+      if (t) h.Authorization = "Bearer " + t;
+      return h;
+    });
+    document.getElementById("ruleFilter").addEventListener("input", () => renderRules());
+    document.querySelectorAll(".th-sort").forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.sort;
+        if (ruleSort === key) ruleSortDir *= -1;
+        else { ruleSort = key; ruleSortDir = 1; }
+        renderRules();
+      };
+    });
+    document.getElementById("requestModalClose").onclick = () => document.getElementById("requestModal").close();
+    document.getElementById("requestModalActions").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button[data-id]");
+      if (!b) return;
+      const path = decidePath(b.dataset.kind, b.dataset.id);
+      await api(path, {
+        method: "POST", body: JSON.stringify({ decision: b.dataset.d }),
+      });
+      document.getElementById("requestModal").close();
+      await refresh();
+    });
+    async function uploadWatchApks(files) {
+      const status = document.getElementById("apkStatus");
+      const list = Array.from(files || []).filter((f) => /\.apk$/i.test(f.name) || f.type.indexOf("android") >= 0);
+      if (!list.length) {
+        status.textContent = "Drop a .apk file.";
+        return;
+      }
+      for (const file of list) {
+        status.textContent = "Uploading " + file.name + "…";
+        const body = new FormData();
+        body.append("file", file, file.name);
+        const h = {};
+        const t = localStorage.getItem("classroomAdmin") || sessionStorage.getItem("classroomAdmin");
+        if (t) h.Authorization = "Bearer " + t;
+        const r = await fetch("/gate/api/v1/watch/apk", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: h,
+          body,
+        });
+        if (!r.ok) {
+          let detail = "upload failed";
+          try { detail = (await r.json()).detail || detail; } catch (e) {}
+          throw new Error(detail);
+        }
+      }
+      status.textContent = "Queued. Wireless debugging requested on; install starts when the watch is reachable.";
+      await refresh();
+    }
+    const apkDrop = document.getElementById("apkDrop");
+    const apkFile = document.getElementById("apkFile");
+    apkDrop.addEventListener("dragover", (ev) => { ev.preventDefault(); apkDrop.classList.add("drag"); });
+    apkDrop.addEventListener("dragleave", () => apkDrop.classList.remove("drag"));
+    apkDrop.addEventListener("drop", async (ev) => {
+      ev.preventDefault();
+      apkDrop.classList.remove("drag");
+      try { await uploadWatchApks(ev.dataTransfer.files); }
+      catch (e) { document.getElementById("apkStatus").textContent = e.message || "upload failed"; }
+    });
+    apkFile.addEventListener("change", async () => {
+      try { await uploadWatchApks(apkFile.files); }
+      catch (e) { document.getElementById("apkStatus").textContent = e.message || "upload failed"; }
+      apkFile.value = "";
+    });
+    document.getElementById("watchDebugOn").onclick = () =>
+      api("/gate/api/v1/watch/wireless-debug", { method: "POST", body: JSON.stringify({ enabled: true }) }).then(refresh)
+        .catch(() => alert("Could not request wireless debugging on."));
+    document.getElementById("watchDebugOff").onclick = () =>
+      api("/gate/api/v1/watch/wireless-debug", { method: "POST", body: JSON.stringify({ enabled: false }) }).then(refresh)
+        .catch(() => alert("Could not request wireless debugging off."));
+    document.getElementById("webHoursSave").onclick = () =>
+      api("/gate/api/v1/watch/web-hours", {
+        method: "POST",
+        body: JSON.stringify({
+          enabled: true,
+          start: document.getElementById("webHoursStart").value || "07:00",
+          end: document.getElementById("webHoursEnd").value || "21:30",
+        }),
+      }).then(refresh).catch(() => alert("Could not save website bedtime."));
+    document.getElementById("webHoursOff").onclick = () =>
+      api("/gate/api/v1/watch/web-hours", {
+        method: "POST",
+        body: JSON.stringify({
+          enabled: false,
+          start: document.getElementById("webHoursStart").value || "07:00",
+          end: document.getElementById("webHoursEnd").value || "21:30",
+        }),
+      }).then(refresh).catch(() => alert("Could not disable website bedtime."));
+    document.getElementById("apkQueue").addEventListener("click", async (ev) => {
+      const b = ev.target.closest(".apk-del");
+      if (!b) return;
+      try {
+        await api("/gate/api/v1/watch/apk/delete", { method: "POST", body: JSON.stringify({ id: b.dataset.id }) });
+        await refresh();
+      } catch (e) {
+        alert("Could not remove APK.");
+      }
+    });
+    document.getElementById("watchApps").addEventListener("click", async (ev) => {
+      const tr = ev.target.closest("tr");
+      if (!tr) return;
+      const pkg = tr.dataset.pkg;
+      const label = tr.dataset.label || pkg;
+      if (ev.target.closest(".watch-un")) {
+        if (pkg === "org.khome.classroom.watch") return;
+        if (!window.confirm("Hide or uninstall " + label + " from the Pixel Watch? System apps are hidden, not removed.")) return;
+        try {
+          await api("/gate/api/v1/watch/uninstall", {
+            method: "POST",
+            body: JSON.stringify({ package: pkg, label }),
+          });
+          await refresh();
+        } catch (e) {
+          alert("Could not queue uninstall.");
+        }
+        return;
+      }
+      if (ev.target.closest(".watch-clear")) {
+        try {
+          await api("/gate/api/v1/watch/limits", {
+            method: "POST",
+            body: JSON.stringify({ package: pkg, clear: true }),
+          });
+          await refresh();
+        } catch (e) {
+          alert("Could not clear limits.");
+        }
+        return;
+      }
+      if (ev.target.closest(".watch-save")) {
+        const daily = tr.querySelector(".daily-min").value.trim();
+        try {
+          await api("/gate/api/v1/watch/limits", {
+            method: "POST",
+            body: JSON.stringify({
+              package: pkg,
+              label,
+              blocked: tr.querySelector(".blocked").checked,
+              daily_limit_min: daily === "" ? null : parseInt(daily, 10),
+              window_start: tr.querySelector(".win-start").value || "",
+              window_end: tr.querySelector(".win-end").value || "",
+            }),
+          });
+          await refresh();
+        } catch (e) {
+          alert("Could not save limits.");
+        }
+      }
+    });
+    document.getElementById("pending").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button[data-id]");
+      if (!b) return;
+      const path = decidePath(b.dataset.kind, b.dataset.id);
+      await api(path, {
+        method: "POST", body: JSON.stringify({ decision: b.dataset.d }),
+      });
+      await refresh();
+    });
+    document.getElementById("pendingAlertBody").addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button[data-id]");
+      if (!b) return;
+      const path = decidePath(b.dataset.kind, b.dataset.id);
+      await api(path, {
+        method: "POST", body: JSON.stringify({ decision: b.dataset.d }),
+      });
+      await refresh();
+    });
+    document.getElementById("rules").addEventListener("change", async (ev) => {
+      const tr = ev.target.closest("tr");
+      if (!tr) return;
+      try {
+        await saveRuleRow(tr);
+      } catch (e) {
+        alert("Could not save that rule.");
+      }
+    });
+    document.getElementById("rules").addEventListener("click", async (ev) => {
+      const del = ev.target.closest("[data-del]");
+      if (!del) return;
+      const tr = del.closest("tr");
+      if (!tr || !window.confirm("Delete this rule?")) return;
+      await api("/gate/api/v1/rules/delete", {
+        method: "POST",
+        body: JSON.stringify({ pattern: tr.dataset.pattern }),
+      });
+      await refresh();
+    });
+    document.querySelectorAll("button[data-mode]").forEach((b) => {
+      b.onclick = async () => {
+        const pattern = document.getElementById("pattern").value.trim();
+        const note = document.getElementById("note").value.trim();
+        if (!pattern) return;
+        await api("/gate/api/v1/rules", {
+          method: "POST",
+          body: JSON.stringify({
+            pattern,
+            mode: b.dataset.mode,
+            note,
+            applies: document.getElementById("newApplies").value,
+            enabled: true,
+          }),
+        });
+        document.getElementById("pattern").value = "";
+        document.getElementById("note").value = "";
+        await refresh();
+      };
+    });
+    document.getElementById("classifyRules").onclick = async () => {
+      const st = document.getElementById("classifyStatus");
+      st.textContent = "Classifying…";
+      try {
+        const data = await api("/gate/api/v1/rules/classify", { method: "POST", body: "{}" });
+        st.textContent = data.uncategorized ? (data.uncategorized + " left uncategorized") : "Done";
+        if (data.rules) renderRules(data.rules);
+      } catch (e) {
+        st.textContent = "Failed";
+      }
+    };
+    classroomRegisterSw().catch(() => {});
+    setInterval(tickFreetimeUi, 1000);
+    setInterval(() => { if (!document.getElementById("app").hidden) refresh().catch(() => {}); }, 4000);
+    boot();
+  </script>
+</body>
+</html>

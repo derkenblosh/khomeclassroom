@@ -1,0 +1,99 @@
+# Classroom desks — MeshCentral (screen grid / remote control) + site-request gate.
+# Secrets: /home/james/.config/classroom/.env (mode 600)
+# Data:    /home/james/.config/classroom/
+
+services:
+  meshcentral:
+    image: ghcr.io/ylianst/meshcentral:1.1.51
+    container_name: classroom-mesh
+    restart: unless-stopped
+    extra_hosts:
+      - "${CLASSROOM_HOST}:172.30.50.3"
+    environment:
+      TZ: America/Los_Angeles
+      NODE_ENV: production
+      HOSTNAME: ${CLASSROOM_HOST}
+      DYNAMIC_CONFIG: "false"
+      ALLOW_NEW_ACCOUNTS: ${MESH_ALLOW_NEW_ACCOUNTS:-true}
+      IFRAME: "true"
+      WEBRTC: "false"
+    volumes:
+      - /home/james/.config/classroom/meshcentral-data:/opt/meshcentral/meshcentral-data
+      - /home/james/.config/classroom/meshcentral-files:/opt/meshcentral/meshcentral-files
+      - /home/james/.config/classroom/meshcentral-backups:/opt/meshcentral/meshcentral-backups
+    networks:
+      edge:
+        ipv4_address: 172.30.50.6
+    expose:
+      - "4430"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"require('http').get({host:'127.0.0.1',port:4430,path:'/'},r=>process.exit(0)).on('error',()=>process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 8
+      start_period: 40s
+
+  url-gate:
+    build: ./url-gate
+    image: svr-classroom-gate:local
+    container_name: classroom-gate
+    restart: unless-stopped
+    extra_hosts:
+      - "${CLASSROOM_HOST}:172.30.50.3"
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - /home/james/.config/classroom/.env
+    environment:
+      TZ: America/Los_Angeles
+      CONFIG_DIR: /config
+      CLASSROOM_HOST: ${CLASSROOM_HOST}
+      DEVICE_NAME: DESKTOP-6RJFNJ4
+      HA_URL: ${HA_URL:-http://host.docker.internal:8123}
+      WINDOWS_DIR: /windows
+      OPENAI_API_KEY_FILE: /secrets/openai_api_key
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4.1-mini}
+    volumes:
+      - /home/james/.config/classroom:/config
+      - /home/james/.config/classroom/ha_token:/secrets/ha_token:ro
+      - /home/james/.config/media-collector/openai_api_key:/secrets/openai_api_key:ro
+      - /home/james/docker/classroom/windows:/windows:ro
+    networks:
+      edge:
+        ipv4_address: 172.30.50.7
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  watch-ban:
+    image: classroom-adb:local
+    container_name: classroom-watch-ban
+    network_mode: host
+    restart: unless-stopped
+    env_file:
+      - /home/james/.config/classroom/.env
+    environment:
+      TZ: America/Los_Angeles
+      HA_URL: http://192.168.11.11:8123
+      HA_TOKEN_FILE: /secrets/ha_token
+      BANNED_FILE: /config/watch_banned_packages
+      WATCH_BAN_POLL_SECONDS: "15"
+      WATCHTASTIC_PKG: com.watchtastic
+      WATCHTASTIC_VERSION: "1.5.0"
+      WATCHTASTIC_APK: /opt/watchtastic/Watchtastic-1.5.0-release.apk
+    volumes:
+      - /home/james/docker/classroom/watch-ban/watch-ban.sh:/scripts/watch-ban.sh:ro
+      - /home/james/docker/classroom/watch-ban/sideload-apks.sh:/scripts/sideload-apks.sh:ro
+      - /home/james/docker/watchtastic/apk:/opt/watchtastic:ro
+      - /home/james/.android:/root/.android
+      - /home/james/.config/classroom:/config
+      - /home/james/.config/classroom/ha_token:/secrets/ha_token:ro
+    entrypoint: ["/bin/bash", "/scripts/watch-ban.sh"]
+
+networks:
+  edge:
+    external: true

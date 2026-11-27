@@ -1,0 +1,21 @@
+KHOME Classroom
+Copyright (c) 2024-2026 James Koenig and contributors
+
+This project is licensed under the GNU General Public License v3.0 (see LICENSE).
+
+Third-party components (not under GPL-3.0):
+
+Mozilla GeckoView
+  License: Mozilla Public License 2.0 (MPL-2.0)
+  https://www.mozilla.org/MPL/2.0/
+  Source: https://hg.mozilla.org/mozilla-central/
+  The Play / release builds of Classroom Watch bundle GeckoView. MPL-2.0
+  requires that corresponding GeckoView source remain available; Mozilla
+  publishes that source at the URL above for the Maven artifact version
+  declared in wearos/app/build.gradle.kts.
+
+AndroidX / Material / Kotlin / Gradle plugins
+  Typically Apache License 2.0 — see each dependency’s POM / NOTICE.
+
+Self-hosted classroom gate tokens and private DuckDNS hostnames must never
+be committed. Play builds leave host/token empty for first-run setup.

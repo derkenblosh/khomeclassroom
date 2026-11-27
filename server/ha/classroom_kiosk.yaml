@@ -1,0 +1,38 @@
+# Optional Home Assistant helpers for classroom site requests.
+# After deploy, in HA set:
+#   input_text.classroom_host = your DuckDNS hostname (no https://)
+#   input_text.classroom_admin_token = contents of /home/james/.config/classroom/admin_token
+#   input_text.classroom_notify_service = notify.mobile_app_YOUR_PHONE  (optional)
+
+input_boolean:
+  classroom_notify_enabled:
+    name: Classroom site-request notify
+    icon: mdi:school
+    initial: true
+
+input_text:
+  classroom_notify_service:
+    name: Classroom notify service
+    icon: mdi:cellphone
+    initial: notify.notify
+    max: 64
+  classroom_host:
+    name: Classroom public hostname
+    icon: mdi:web
+    max: 120
+  classroom_admin_token:
+    name: Classroom admin token
+    icon: mdi:key
+    max: 120
+    mode: password
+
+rest_command:
+  classroom_ha_action:
+    url: "https://{{ states('input_text.classroom_host') }}/gate/api/v1/ha-action"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ states('input_text.classroom_admin_token') }}"
+      Content-Type: application/json
+    payload: '{"action": "{{ action }}"}'
+    verify_ssl: true
+    timeout: 15

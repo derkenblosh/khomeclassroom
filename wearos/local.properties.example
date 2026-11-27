@@ -1,0 +1,13 @@
+# Copy to local.properties (not committed).
+# sdk.dir is filled by Android Studio.
+# sdk.dir=C:\\Users\\james\\AppData\\Local\\Android\\Sdk
+#
+# Private sideload only — leave blank for Play/public builds (first-run setup).
+watch.host=khomeclassroom.duckdns.org
+watch.token=
+watch.device=Classroom-Watch
+#
+# Optional Play upload keystore (release builds):
+# play.storePassword=
+# play.keyAlias=upload
+# play.keyPassword=

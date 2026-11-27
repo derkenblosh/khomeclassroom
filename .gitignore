@@ -1,0 +1,15 @@
+**/__pycache__/
+**/*.pyc
+**/.gradle/
+**/build/
+**/.kotlin/
+**/local.properties
+**/debug.keystore
+**/play-release.keystore
+**/*.apk
+**/*.aab
+**/.idea/
+**/.env
+**/node_modules/
+*.iml
+.DS_Store

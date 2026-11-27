@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.khome.classroom.watch.EdgeSwipeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/phoneSwipe"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/phone_bg">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ScrollView
+            android:id="@+id/contactsPane"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingLeft="28dp"
+                android:paddingTop="36dp"
+                android:paddingRight="28dp"
+                android:paddingBottom="32dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="@string/phone_app"
+                        android:textColor="#FFFFFFFF"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <ImageButton
+                        android:id="@+id/btnSettings"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_phone_chip"
+                        android:contentDescription="@string/phone_settings"
+                        android:padding="6dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_phone_settings" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/phoneStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingTop="4dp"
+                    android:textColor="#FFE6E1E8"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="6dp"
+                    android:text="@string/phone_swipe_hint"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnAdd"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_phone_primary"
+                    android:text="@string/phone_add_contact"
+                    android:textAllCaps="false"
+                    android:textColor="#FFC4B5FD"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/contacts"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </ScrollView>
+
+        <LinearLayout
+            android:id="@+id/keypad"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingLeft="28dp"
+            android:paddingTop="10dp"
+            android:paddingRight="28dp"
+            android:paddingBottom="8dp"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/digits"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:background="@drawable/bg_phone_field"
+                android:gravity="center"
+                android:hint="@string/phone_number_hint"
+                android:importantForAutofill="no"
+                android:inputType="phone"
+                android:textColor="#FFFFFFFF"
+                android:textColorHint="#99FFFFFF"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button android:id="@+id/k1" style="@style/PhoneKey" android:text="1" />
+                <Button android:id="@+id/k2" style="@style/PhoneKey" android:text="2" />
+                <Button android:id="@+id/k3" style="@style/PhoneKey" android:text="3" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button android:id="@+id/k4" style="@style/PhoneKey" android:text="4" />
+                <Button android:id="@+id/k5" style="@style/PhoneKey" android:text="5" />
+                <Button android:id="@+id/k6" style="@style/PhoneKey" android:text="6" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button android:id="@+id/k7" style="@style/PhoneKey" android:text="7" />
+                <Button android:id="@+id/k8" style="@style/PhoneKey" android:text="8" />
+                <Button android:id="@+id/k9" style="@style/PhoneKey" android:text="9" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button android:id="@+id/kStar" style="@style/PhoneKey" android:text="*" />
+                <Button android:id="@+id/k0" style="@style/PhoneKey" android:text="0" />
+                <Button android:id="@+id/kHash" style="@style/PhoneKey" android:text="#" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/kDel"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_margin="1dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_phone_key"
+                    android:text="@string/phone_delete"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnCall"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_margin="1dp"
+                    android:layout_weight="1.3"
+                    android:background="@drawable/bg_phone_call"
+                    android:text="@string/phone_call"
+                    android:textColor="#FF00391A"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnSaveNum"
+                    android:layout_width="0dp"
+                    android:layout_height="28dp"
+                    android:layout_margin="1dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_phone_key"
+                    android:text="@string/phone_save"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <org.khome.classroom.watch.phone.RotaryDialView
+            android:id="@+id/rotaryDial"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
+</org.khome.classroom.watch.EdgeSwipeLayout>

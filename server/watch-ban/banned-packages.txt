@@ -1,0 +1,22 @@
+# Packages never allowed on the Pixel Watch. One package name per line.
+# The classroom-watch-ban container uninstalls user apps and disables/hides
+# system apps (Gmail) as soon as they appear.
+# and Home Assistant gets a high-importance notify.
+
+com.sec.android.app.sbrowser
+com.sec.android.app.sbrowser.beta
+eu.weblibre.gecko
+com.android.chrome
+com.chrome.beta
+com.chrome.dev
+com.chrome.canary
+org.mozilla.firefox
+com.brave.browse
+com.opera.browse
+com.microsoft.emmx
+com.google.android.gm
+com.google.android.gm.lite
+com.google.android.apps.gmail
+com.google.android.apps.gmail.go
+com.google.android.apps.inbox
+com.microsoft.office.outlook

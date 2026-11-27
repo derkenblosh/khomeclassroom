@@ -1,0 +1,162 @@
+{
+  "device": "DESKTOP-6RJFNJ4",
+  "account": "kaleb.daniel.koenig@outlook.com",
+  "kiosk": false,
+  "rules": [
+    {
+      "pattern": "https://__CLASSROOM_HOST__",
+      "mode": "allow",
+      "note": "Site-request portal + MeshCentral (via Caddy)"
+    },
+    {
+      "pattern": "http://__CLASSROOM_HOST__",
+      "mode": "allow",
+      "note": "Portal HTTP redirect"
+    },
+    {
+      "pattern": "about:blank",
+      "mode": "allow",
+      "note": "Edge required - blank tab"
+    },
+    {
+      "pattern": "https://[*.]msn.com",
+      "mode": "allow",
+      "note": "Edge required - new tab"
+    },
+    {
+      "pattern": "https://[*.]microsoft.com",
+      "mode": "allow",
+      "note": "Edge required - browser"
+    },
+    {
+      "pattern": "https://[*.]microsoftonline.com",
+      "mode": "allow",
+      "note": "Edge required - sign-in"
+    },
+    {
+      "pattern": "https://[*.]live.com",
+      "mode": "allow",
+      "note": "Edge required - Microsoft account"
+    },
+    {
+      "pattern": "https://[*.]msftauth.net",
+      "mode": "allow",
+      "note": "Edge required - sign-in"
+    },
+    {
+      "pattern": "https://[*.]msauth.net",
+      "mode": "allow",
+      "note": "Edge required - sign-in"
+    },
+    {
+      "pattern": "https://[*.]windows.net",
+      "mode": "allow",
+      "note": "Edge required - Windows"
+    },
+    {
+      "pattern": "https://[*.]bing.com",
+      "mode": "allow",
+      "note": "Edge required - search"
+    },
+    {
+      "pattern": "https://[*.]azureedge.net",
+      "mode": "allow",
+      "note": "Edge required - assets"
+    },
+    {
+      "pattern": "https://[*.]google.com",
+      "mode": "allow",
+      "note": "Google Classroom / sign-in"
+    },
+    {
+      "pattern": "https://[*.]classroom.google.com",
+      "mode": "allow",
+      "note": "Google Classroom"
+    },
+    {
+      "pattern": "https://[*.]accounts.google.com",
+      "mode": "allow",
+      "note": "Google sign-in"
+    },
+    {
+      "pattern": "https://[*.]docs.google.com",
+      "mode": "allow",
+      "note": "Google Docs"
+    },
+    {
+      "pattern": "https://[*.]drive.google.com",
+      "mode": "allow",
+      "note": "Google Drive"
+    },
+    {
+      "pattern": "https://[*.]sheets.google.com",
+      "mode": "allow",
+      "note": "Google Sheets"
+    },
+    {
+      "pattern": "https://[*.]slides.google.com",
+      "mode": "allow",
+      "note": "Google Slides"
+    },
+    {
+      "pattern": "https://[*.]jamboard.google.com",
+      "mode": "allow",
+      "note": "Jamboard"
+    },
+    {
+      "pattern": "https://[*.]gmail.com",
+      "mode": "allow",
+      "note": "Gmail (school mail)"
+    },
+    {
+      "pattern": "https://mail.google.com",
+      "mode": "allow",
+      "note": "Gmail"
+    },
+    {
+      "pattern": "https://[*.]gstatic.com",
+      "mode": "allow",
+      "note": "Google static assets"
+    },
+    {
+      "pattern": "https://[*.]googleapis.com",
+      "mode": "allow",
+      "note": "Google APIs / fonts"
+    },
+    {
+      "pattern": "https://[*.]googleusercontent.com",
+      "mode": "allow",
+      "note": "Google user content"
+    },
+    {
+      "pattern": "https://[*.]khanacademy.org",
+      "mode": "allow",
+      "note": "Khan Academy"
+    },
+    {
+      "pattern": "https://[*.]clever.com",
+      "mode": "allow",
+      "note": "Clever SSO"
+    },
+    {
+      "pattern": "https://[*.]instructure.com",
+      "mode": "allow",
+      "note": "Canvas"
+    },
+    {
+      "pattern": "https://[*.]canvas.net",
+      "mode": "allow",
+      "note": "Canvas"
+    },
+    {
+      "pattern": "https://[*.]schoology.com",
+      "mode": "allow",
+      "note": "Schoology"
+    },
+    {
+      "pattern": "https://[*.]ixl.com",
+      "mode": "allow",
+      "note": "IXL"
+    }
+  ]
+}

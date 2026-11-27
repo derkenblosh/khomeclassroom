@@ -1,0 +1,8 @@
+fastapi==0.115.12
+python-multipart==0.0.20
+uvicorn==0.34.2
+httpx==0.28.1
+websocket-client==1.8.0
+pillow==11.3.0
+pywebpush==2.0.3
+cryptography==44.0.2

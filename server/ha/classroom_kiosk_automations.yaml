@@ -1,0 +1,16 @@
+# Merged into HA automations.yaml by deploy_ha.sh (optional).
+
+- id: classroom_site_request_action
+  alias: Classroom site request action
+  description: Phone notification buttons allow / ask / block a student site request.
+  mode: queued
+  trigger:
+  - platform: event
+    event_type: mobile_app_notification_action
+  condition:
+  - condition: template
+    value_template: "{{ trigger.event.data.action is match('CLASSROOM_(YT_|APP_)?(ALLOW_ALWAYS|ALLOW_ONCE|ASK|BLOCK|FREETIME)_') }}"
+  action:
+  - service: rest_command.classroom_ha_action
+    data:
+      action: "{{ trigger.event.data.action }}"

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>School sites</title>
+  <link rel="stylesheet" href="/gate/static/app.css" />
+</head>
+<body>
+  <nav class="kiosk-nav" aria-label="Page controls">
+    <button type="button" id="navBack">Back</button>
+    <button type="button" id="navForward">Forward</button>
+    <a class="btn" id="navHome" href="/gate/">Home</a>
+  </nav>
+  <div class="wrap">
+    <header>
+      <h1>School sites</h1>
+      <p>Open an allowed site, or ask for a new one. Use <strong>Back</strong>, <strong>Forward</strong>, and <strong>Home</strong> here or in the Edge bar.</p>
+    </header>
+    <div id="ftPortalRing" class="countdown" hidden></div>
+    <div class="card" id="pushBanner">
+      <p class="muted">Turn on notifications to hear when freetime is about to end.</p>
+      <div class="row">
+        <button type="button" id="enableStudentPush">Enable notifications</button>
+        <span class="muted" id="pushStatus"></span>
+      </div>
+    </div>
+    <nav class="portal-tabs" id="portalTabs" role="tablist" aria-label="Site categories" hidden></nav>
+    <div id="portalPanels"></div>
+    <p class="muted" id="portalEmpty" hidden>No allowed sites yet. Ask a parent to approve one.</p>
+    <div class="card">
+      <label for="url">Need a different website?</label>
+      <input id="url" type="url" placeholder="https://example.com" autocomplete="off" />
+      <div class="row">
+        <button id="ask" type="button">Ask to use this site</button>
+      </div>
+      <div class="status muted" id="status"></div>
+    </div>
+  </div>
+  <script src="/gate/static/notify.js"></script>
+  <script>
+    const classroomDevice = new URLSearchParams(location.search).get("device") || "";
+    const homeHref = classroomDevice ? ("/gate/?device=" + encodeURIComponent(classroomDevice)) : "/gate/";
+    document.getElementById("navHome").setAttribute("href", homeHref);
+    const status = document.getElementById("status");
+    const portalTabs = document.getElementById("portalTabs");
+    const portalPanels = document.getElementById("portalPanels");
+    const portalEmpty = document.getElementById("portalEmpty");
+    let pendingId = null;
+    let ftUntil = 0;
+    let ftDuration = 1;
+    let activeTab = sessionStorage.getItem("classroomPortalTab") || "";
+
+    function esc(s) {
+      return String(s || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    function tileHtml(site) {
+      return '<a class="tile" href="' + esc(site.href) + '">' +
+        '<img class="tile-icon" alt="" src="/gate/icon/' + encodeURIComponent(site.host) + '" />' +
+        "<div><strong>" + esc(site.name) + "</strong><span>" + esc(site.host) + "</span></div></a>";
+    }
+
+    function renderPortal(data) {
+      const categories = data.categories || [];
+      portalTabs.innerHTML = "";
+      portalPanels.innerHTML = "";
+      if (!categories.length) {
+        portalTabs.hidden = true;
+        portalEmpty.hidden = false;
+        return;
+      }
+      portalEmpty.hidden = true;
+      portalTabs.hidden = false;
+      if (!categories.some((c) => c.id === activeTab)) {
+        activeTab = categories[0].id;
+      }
+      categories.forEach((cat, idx) => {
+        const tabId = "portal-tab-" + cat.id;
+        const panelId = "portal-panel-" + cat.id;
+        const selected = cat.id === activeTab;
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "portal-tab" + (selected ? " active" : "");
+        tab.id = tabId;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", selected ? "true" : "false");
+        tab.setAttribute("aria-controls", panelId);
+        tab.dataset.cat = cat.id;
+        tab.textContent = cat.label + " (" + cat.sites.length + ")";
+        portalTabs.appendChild(tab);
+
+        const panel = document.createElement("div");
+        panel.className = "portal-panel grid" + (selected ? "" : " hidden");
+        panel.id = panelId;
+        panel.setAttribute("role", "tabpanel");
+        panel.setAttribute("aria-labelledby", tabId);
+        panel.innerHTML = cat.sites.map(tileHtml).join("");
+        portalPanels.appendChild(panel);
+      });
+    }
+
+    function selectTab(catId) {
+      activeTab = catId;
+      sessionStorage.setItem("classroomPortalTab", catId);
+      portalTabs.querySelectorAll(".portal-tab").forEach((btn) => {
+        const on = btn.dataset.cat === catId;
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      portalPanels.querySelectorAll(".portal-panel").forEach((panel) => {
+        const on = panel.id === "portal-panel-" + catId;
+        panel.classList.toggle("hidden", !on);
+      });
+    }
+
+    portalTabs.addEventListener("click", (ev) => {
+      const btn = ev.target.closest(".portal-tab");
+      if (!btn) return;
+      selectTab(btn.dataset.cat);
+    });
+
+    async function loadTiles() {
+      try {
+        const data = await fetch(classroomDevice
+          ? ("/gate/api/v1/portal/sites?device=" + encodeURIComponent(classroomDevice))
+          : "/gate/api/v1/portal/sites").then((r) => r.json());
+        renderPortal(data);
+      } catch (e) {}
+    }
+
+    async function poll() {
+      if (!pendingId) return;
+      const r = await fetch("/gate/api/v1/requests/" + pendingId);
+      const row = await r.json();
+      if (row.status === "decided") {
+        const d = row.decision;
+        if (d === "block") {
+          status.textContent = "That site is blocked.";
+        } else {
+          status.textContent = "Approved. The browser will reopen the site in a few seconds…";
+        }
+        pendingId = null;
+        loadTiles();
+      } else {
+        status.textContent = "Waiting for a parent to allow, block, or ask each time…";
+      }
+    }
+
+    document.getElementById("ask").onclick = async () => {
+      const url = document.getElementById("url").value.trim();
+      if (!url) return;
+      status.textContent = "Sending request…";
+      const r = await fetch("/gate/api/v1/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(classroomDevice ? { url, device: classroomDevice } : { url }),
+      });
+      const row = await r.json();
+      pendingId = row.id;
+      status.textContent = "Request sent. Keep this page open.";
+    };
+    document.getElementById("navBack").onclick = () => history.back();
+    document.getElementById("navForward").onclick = () => history.forward();
+    document.getElementById("enableStudentPush").onclick = () => classroomEnsurePush("student");
+    function tickFt() {
+      classroomRenderCountdown(document.getElementById("ftPortalRing"), {
+        active: ftUntil > Date.now() / 1000,
+        remaining: Math.max(0, Math.floor(ftUntil - Date.now() / 1000)),
+        duration: ftDuration,
+      });
+    }
+    async function loadFreetime() {
+      try {
+        const data = await fetch("/gate/api/v1/freetime").then((r) => r.json());
+        const ft = data.freetime || {};
+        ftUntil = Number(ft.until || 0);
+        ftDuration = Number(ft.duration || ft.remaining || 1) || 1;
+        tickFt();
+      } catch (e) {}
+    }
+    classroomRegisterSw().catch(() => {});
+    if (Notification && Notification.permission === "granted") {
+      document.getElementById("pushBanner").hidden = true;
+    }
+    loadTiles();
+    loadFreetime();
+    setInterval(loadTiles, 10000);
+    setInterval(poll, 2500);
+    setInterval(loadFreetime, 5000);
+    setInterval(tickFt, 1000);
+  </script>
+</body>
+</html>

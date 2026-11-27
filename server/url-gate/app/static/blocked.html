@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Site request</title>
+  <link rel="stylesheet" href="/gate/static/app.css" />
+</head>
+<body>
+  <nav class="kiosk-nav" aria-label="Page controls">
+    <a class="btn" id="navHome" href="/gate/">Home</a>
+  </nav>
+  <div class="wrap">
+    <header>
+      <h1>This site is blocked</h1>
+      <p id="blockedHost" class="muted"></p>
+    </header>
+    <div class="card">
+      <p id="status">Asking a parent to allow this site…</p>
+      <p class="muted" id="detail"></p>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const classroomDevice = (params.get("device") || "").trim();
+    const homeHref = classroomDevice ? ("/gate/?device=" + encodeURIComponent(classroomDevice)) : "/gate/";
+    document.getElementById("navHome").setAttribute("href", homeHref);
+    let target = (params.get("url") || "").trim();
+    const status = document.getElementById("status");
+    const detail = document.getElementById("detail");
+    let pendingId = null;
+
+    function hostOf(u) {
+      try { return new URL(u).hostname; } catch (e) { return u; }
+    }
+    if (target && !/^https?:\/\//i.test(target)) target = "https://" + target;
+    document.getElementById("blockedHost").textContent = target ? hostOf(target) : "Unknown site";
+
+    async function send() {
+      if (!target) {
+        status.textContent = "No site was provided.";
+        return;
+      }
+      status.textContent = "Sending request…";
+      const r = await fetch("/gate/api/v1/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: target, device: classroomDevice || undefined }),
+      });
+      const row = await r.json();
+      pendingId = row.id;
+      status.textContent = "Waiting for a parent to allow, block, or ask each time…";
+      detail.textContent = target;
+    }
+    async function poll() {
+      if (!pendingId) return;
+      const r = await fetch("/gate/api/v1/requests/" + pendingId);
+      const row = await r.json();
+      if (row.status !== "decided") return;
+      if (row.decision === "block") {
+        status.textContent = "That site stays blocked.";
+        pendingId = null;
+        return;
+      }
+      status.textContent = "Approved. Opening the site…";
+      pendingId = null;
+      setTimeout(() => { location.replace(target); }, 4000);
+    }
+    send().catch(() => { status.textContent = "Could not send the request."; });
+    setInterval(poll, 2500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+debug.keystore
+.gradle/
+.idea/
+.cxx/
+build/
+local.properties
+*.iml
+.DS_Store
+captures/
+app/release/

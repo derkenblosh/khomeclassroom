@@ -1,0 +1,33 @@
+__CLASSROOM_HOST__ {
+  encode gzip
+
+  # lesson-studio — more specific than /gate*
+  handle /gate/studio* {
+    reverse_proxy lesson-studio:3847 {
+      header_up Host {host}
+      header_up X-Forwarded-Proto {scheme}
+      header_up X-Forwarded-For {remote_host}
+    }
+  }
+
+  handle /gate* {
+    reverse_proxy classroom-gate:8080
+  }
+
+  handle {
+    reverse_proxy classroom-mesh:4430 {
+      flush_interval -1
+      header_up Host {host}
+      header_up X-Forwarded-Proto {scheme}
+      header_down -X-Frame-Options
+      header_down -Content-Security-Policy
+    }
+  }
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "strict-origin-when-cross-origin"
+    -Server
+  }
+}

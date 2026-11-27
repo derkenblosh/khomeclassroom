@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Classroom video</title>
+  <link rel="stylesheet" href="/gate/static/app.css" />
+  <style>
+    .yt-wrap { max-width: 960px; margin: 0 auto; }
+    .yt-card { text-align: center; }
+    .yt-thumb {
+      width: min(100%, 480px); border-radius: 12px; margin: 12px auto;
+      display: block; border: 1px solid var(--line);
+    }
+    .yt-player {
+      position: relative; width: 100%; max-width: 960px; margin: 0 auto;
+      aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden;
+    }
+    .yt-player iframe {
+      position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+    }
+    .yt-done { padding: 28px 12px; }
+    .yt-done h2 { margin: 0 0 8px; }
+    .yt-lock {
+      margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+      background: #eef6f7; color: #35535a; font-size: 0.95rem;
+    }
+    html.watch, html.watch body { margin: 0; background: #000; color: #eee; }
+    html.watch nav, html.watch header, html.watch .yt-lock { display: none !important; }
+    html.watch .wrap, html.watch .yt-wrap { max-width: none; margin: 0; padding: 0; }
+    html.watch .card { border: 0; border-radius: 0; background: #000; }
+    html.watch .yt-player {
+      position: fixed; inset: 0; max-width: none; aspect-ratio: auto;
+      border-radius: 0; background: #000;
+    }
+    html.watch .yt-done:not([hidden]),
+    html.watch #requestView:not([hidden]),
+    html.watch #blockedView:not([hidden]) {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      justify-content: center; align-items: center; text-align: center;
+      padding: 28px 22px; box-sizing: border-box;
+    }
+  </style>
+</head>
+<body>
+  <nav class="kiosk-nav" aria-label="Page controls" id="topNav">
+    <a class="btn" id="navHome" href="/gate/">Home</a>
+  </nav>
+  <div class="wrap yt-wrap">
+    <header>
+      <h1 id="pageTitle">Classroom video</h1>
+      <p id="pageSub" class="muted"></p>
+    </header>
+
+    <div id="requestView" class="card yt-card" hidden>
+      <img id="thumb" class="yt-thumb" alt="" hidden />
+      <p id="videoTitle" style="font-size:1.15rem;font-weight:650;"></p>
+      <p id="videoAuthor" class="muted"></p>
+      <p id="status">Asking a parent to allow this video…</p>
+      <p class="muted" id="detail"></p>
+    </div>
+
+    <div id="playerView" class="card" hidden>
+      <div class="yt-player">
+        <iframe id="player" title="YouTube video" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen="false"></iframe>
+      </div>
+      <p class="yt-lock">This player shows one approved video only. When it ends, you return to Classroom.</p>
+    </div>
+
+    <div id="doneView" class="card yt-done" hidden>
+      <h2>Video finished</h2>
+      <p class="muted">Going back to the classroom portal…</p>
+      <div class="row" style="justify-content:center;margin-top:18px;">
+        <a class="btn" href="/gate/">Back to Classroom</a>
+      </div>
+    </div>
+
+    <div id="blockedView" class="card" hidden>
+      <p id="blockedMsg">This video was not approved.</p>
+      <div class="row"><a class="btn secondary" href="/gate/">Back</a></div>
+    </div>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const classroomDevice = (params.get("device") || "").trim();
+    const homeHref = classroomDevice ? ("/gate/?device=" + encodeURIComponent(classroomDevice)) : "/gate/";
+    document.getElementById("navHome").setAttribute("href", homeHref);
+    const videoParam = (params.get("v") || params.get("url") || "").trim();
+    const embedMode = params.get("embed") === "1" || classroomDevice === "Classroom-Watch";
+    if (embedMode) document.documentElement.classList.add("watch");
+    let videoId = null;
+    let pendingId = null;
+    let playing = false;
+
+    const requestView = document.getElementById("requestView");
+    const playerView = document.getElementById("playerView");
+    const doneView = document.getElementById("doneView");
+    const blockedView = document.getElementById("blockedView");
+    const status = document.getElementById("status");
+    const player = document.getElementById("player");
+
+    function show(view) {
+      [requestView, playerView, doneView, blockedView].forEach((el) => { el.hidden = true; });
+      view.hidden = false;
+    }
+
+    function parseId(raw) {
+      if (!raw) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) return raw;
+      try {
+        const u = new URL(raw.includes("://") ? raw : "https://" + raw);
+        const host = u.hostname.replace(/^www\./, "");
+        if (host === "youtu.be") return u.pathname.slice(1).split("/")[0] || null;
+        if (host.includes("youtube.com")) {
+          if (u.pathname === "/watch") return u.searchParams.get("v");
+          const parts = u.pathname.split("/").filter(Boolean);
+          if (parts[0] === "embed" || parts[0] === "shorts" || parts[0] === "live") return parts[1] || null;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function loadMeta() {
+      const r = await fetch("/gate/api/v1/youtube/" + encodeURIComponent(videoId) +
+        (classroomDevice ? ("?device=" + encodeURIComponent(classroomDevice)) : ""));
+      if (!r.ok) throw new Error("bad video");
+      return r.json();
+    }
+
+    function ytCommand(func, args) {
+      try {
+        player.contentWindow.postMessage(JSON.stringify({
+          event: "command",
+          func: func,
+          args: args || [],
+        }), "*");
+      } catch (e) {}
+    }
+
+    function forceLowestQuality() {
+      ytCommand("setPlaybackQuality", ["small"]);
+      ytCommand("setPlaybackQualityRange", ["tiny", "small"]);
+    }
+
+    function startPlayer(embedUrl) {
+      playing = true;
+      const low = embedUrl.includes("vq=") ? embedUrl : (embedUrl + (embedUrl.includes("?") ? "&" : "?") + "vq=small&hd=0");
+      player.src = low;
+      player.addEventListener("load", function onLoad() {
+        player.removeEventListener("load", onLoad);
+        player.contentWindow.postMessage(JSON.stringify({ event: "listening", id: 1 }), "*");
+        forceLowestQuality();
+        setTimeout(forceLowestQuality, 800);
+        setTimeout(forceLowestQuality, 2500);
+      });
+      document.getElementById("pageTitle").textContent = document.getElementById("videoTitle").textContent || "Classroom video";
+      if (embedMode) {
+        document.getElementById("topNav").hidden = true;
+        document.querySelector("header").hidden = true;
+        playerView.querySelector(".yt-lock").hidden = true;
+        document.body.style.margin = "0";
+        document.querySelector(".yt-wrap").style.padding = "0";
+        document.querySelector(".yt-player").style.maxWidth = "100%";
+        document.querySelector(".yt-player").style.borderRadius = "0";
+      }
+      show(playerView);
+    }
+
+    function onEnded() {
+      if (!playing) return;
+      playing = false;
+      player.removeAttribute("src");
+      fetch("/gate/api/v1/youtube/finish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(classroomDevice ? { video_id: videoId, device: classroomDevice } : { video_id: videoId }),
+      }).catch(() => {});
+      show(doneView);
+      const home = classroomDevice === "Classroom-Watch" ? "about:classroom-home" : homeHref;
+      setTimeout(() => { location.replace(home); }, 2000);
+    }
+
+    window.addEventListener("message", (ev) => {
+      if (!playing) return;
+      if (!/^https:\/\/(www\.)?youtube-nocookie\.com$/.test(ev.origin)) return;
+      let data = ev.data;
+      if (typeof data === "string") {
+        try { data = JSON.parse(data); } catch (e) { return; }
+      }
+      if (!data || typeof data !== "object") return;
+      if (data.event === "onStateChange") {
+        if (data.info === 1 || data.info === 3) forceLowestQuality();
+        if (data.info === 0) onEnded();
+      }
+      if (data.event === "onPlaybackQualityChange" && data.info && data.info !== "small" && data.info !== "tiny") {
+        forceLowestQuality();
+      }
+      if (data.event === "infoDelivery" && data.info && data.info.playerState === 0) onEnded();
+    });
+
+    async function sendRequest() {
+      status.textContent = "Sending request…";
+      const r = await fetch("/gate/api/v1/youtube/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(classroomDevice ? { video_id: videoId, url: location.href, device: classroomDevice } : { video_id: videoId, url: location.href }),
+      });
+      const row = await r.json();
+      pendingId = row.id;
+      status.textContent = "Waiting for a parent to allow this video…";
+    }
+
+    async function pollRequest() {
+      if (!pendingId) return;
+      const r = await fetch("/gate/api/v1/youtube/requests/" + pendingId);
+      const row = await r.json();
+      if (row.status !== "decided") return;
+      pendingId = null;
+      if (row.decision === "block") {
+        blockedView.querySelector("#blockedMsg").textContent = "This video stays blocked.";
+        show(blockedView);
+        return;
+      }
+      const meta = await loadMeta();
+      if (meta.allowed) startPlayer(meta.embed_url);
+    }
+
+    async function boot() {
+      videoId = parseId(videoParam);
+      if (!videoId) {
+        document.getElementById("pageTitle").textContent = "Video not found";
+        document.getElementById("pageSub").textContent = "No valid YouTube link was provided.";
+        show(blockedView);
+        blockedView.querySelector("#blockedMsg").textContent = "That link does not look like a YouTube video.";
+        return;
+      }
+      const meta = await loadMeta();
+      document.getElementById("videoTitle").textContent = meta.title;
+      document.getElementById("videoAuthor").textContent = meta.author ? ("by " + meta.author) : "";
+      document.getElementById("pageSub").textContent = meta.summary || meta.title;
+      document.getElementById("detail").textContent = "Video ID: " + videoId;
+      const thumb = document.getElementById("thumb");
+      if (meta.thumbnail) {
+        thumb.src = meta.thumbnail;
+        thumb.alt = meta.title;
+        thumb.hidden = false;
+      }
+      if (meta.allowed) {
+        startPlayer(meta.embed_url);
+        return;
+      }
+      if (embedMode) {
+        show(requestView);
+        document.getElementById("topNav").hidden = true;
+        document.querySelector("header").hidden = true;
+      } else {
+        show(requestView);
+      }
+      if (meta.pending) {
+        pendingId = meta.pending.id;
+        status.textContent = "Waiting for a parent to allow this video…";
+      } else {
+        await sendRequest();
+      }
+    }
+
+    boot().catch(() => {
+      status.textContent = "Could not load this video.";
+    });
+    setInterval(pollRequest, 2500);
+  </script>
+</body>
+</html>

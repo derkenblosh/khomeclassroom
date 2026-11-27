@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Ylianst/MeshCentral/master/meshcentral-config-schema.json",
+  "settings": {
+    "cert": "__CLASSROOM_HOST__",
+    "port": 4430,
+    "aliasPort": 443,
+    "redirPort": 0,
+    "tlsOffload": "172.30.50.3",
+    "trustedProxy": ["172.30.50.3", "172.30.50.0/24"],
+    "sessionKey": "__SESSION_KEY__",
+    "selfUpdate": false,
+    "webRTC": false,
+    "minify": true,
+    "allowHighQualityDesktop": true,
+    "desktopMultiplex": true,
+    "agentPing": 30,
+    "agentPong": 30,
+    "maxInvalidLogin": {
+      "time": 10,
+      "count": 5,
+      "coolofftime": 30
+    }
+  },
+  "domains": {
+    "": {
+      "title": "Classroom desks",
+      "title2": "SVR",
+      "minify": true,
+      "newAccounts": __NEW_ACCOUNTS__,
+      "userNameIsEmail": true,
+      "manageAllDeviceGroups": [
+        "james.koenig4@gmail.com",
+        "wondert2@gmail.com"
+      ],
+      "certUrl": "https://__CLASSROOM_HOST__/",
+      "geoLocation": false,
+      "localSessionRecording": false,
+      "notify": [],
+      "agentCustomization": {
+        "displayName": "Classroom Desk Agent",
+        "description": "Screen view and remote help for this school PC",
+        "fileName": "ClassroomDeskAgent",
+        "foregroundColor": "#f4f1ea",
+        "backgroundColor": "#1b3a4b"
+      }
+    }
+  }
+}

@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Classroom device install</title>
+  <link rel="stylesheet" href="/gate/static/app.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Device install</h1>
+      <p>Install a MeshCentral agent for screen view and remote control. Windows PCs also get the classroom kiosk and site list. Sign into <a href="/">MeshCentral</a> with an admin account to download the repair script or load the last status dump.</p>
+      <p class="os-nav row">
+        <a class="btn" href="#windows">Windows</a>
+        <a class="btn" href="#mac">Mac</a>
+        <a class="btn" href="#android">Android</a>
+      </p>
+    </header>
+
+    <details class="os-panel" id="windows" open>
+      <summary>Windows</summary>
+      <p>On DESKTOP-6RJFNJ4, signed in as <strong>james</strong>, use <strong>PowerShell as Administrator</strong>. Do not open these <code>.ps1</code> links in Edge on that PC while kiosk URL blocking is still machine-wide — Edge will say “This page is blocked.” Copy a block below, or view this page from another device.</p>
+
+      <div class="card inner" style="border-color: var(--amber);">
+        <p><strong>On DESKTOP-6RJFNJ4: do not download scripts in Edge</strong></p>
+        <p>Kiosk URL blocking applies machine-wide, including the <strong>james</strong> admin account. Edge will say “This page is blocked” if you click a <code>.ps1</code> link. Use the <strong>Copy</strong> buttons below and paste into <strong>PowerShell as Administrator</strong> instead — or open this page on your phone/laptop and copy from there.</p>
+        <p class="muted">Quick extension install (paste in elevated PowerShell):</p>
+        <pre class="script" id="sQuickExt">&amp; "C:\Program Files\Classroom\Install-ClassroomExtension.ps1"</pre>
+        <div class="row"><button class="copy" type="button" data-copy="sQuickExt">Copy</button></div>
+      </div>
+
+      <div class="card inner">
+        <p>Windows 10 cannot use the Assigned Access XML we had, so the kiosk session started with no app. Run this as <strong>james</strong> in elevated PowerShell. It starts Edge on the school portal in Kaleb's session without needing a password.</p>
+        <pre class="script" id="sBlack">Set-ExecutionPolicy Bypass -Scope Process -Force
+$base = "https://khomeclassroom.duckdns.org/gate/install"
+$dir = "$env:ProgramFiles\Classroom"
+foreach ($f in @("ClassroomLib.ps1","Sync-Classroom.ps1","Apply-KioskNow.ps1","Send-ClassroomScreenshot.ps1")) {
+  Invoke-WebRequest "$base/$f" -OutFile "$dir\$f" -UseBasicParsing
+}
+. "$dir\ClassroomLib.ps1"
+Sync-ClassroomOnce</pre>
+        <div class="row"><button class="copy" type="button" data-copy="sBlack">Copy</button></div>
+        <p class="muted">If it is still black: on that PC press Ctrl+Alt+Del, open Task Manager, File → Run new task, paste <code>msedge.exe --start-maximized https://khomeclassroom.duckdns.org/gate/</code>.</p>
+      </div>
+
+      <div class="card inner">
+        <p><strong>1. Unblock james Edge and refresh ClassroomLib</strong></p>
+        <p>Run this first. It clears machine-wide site blocking, downloads the latest script with PowerShell, applies kiosk policies to Kaleb only, then restarts Edge.</p>
+        <pre class="script" id="s1">Set-ExecutionPolicy Bypass -Scope Process -Force
+Remove-Item "HKLM:\SOFTWARE\Policies\Microsoft\Edge\URLBlocklist" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "HKLM:\SOFTWARE\Policies\Microsoft\Edge\URLAllowlist" -Recurse -Force -ErrorAction SilentlyContinue
+Invoke-WebRequest "https://khomeclassroom.duckdns.org/gate/install/ClassroomLib.ps1" -OutFile "$env:ProgramFiles\Classroom\ClassroomLib.ps1" -UseBasicParsing
+. "$env:ProgramFiles\Classroom\ClassroomLib.ps1"
+Sync-ClassroomOnce
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force</pre>
+        <div class="row"><button class="copy" type="button" data-copy="s1">Copy</button></div>
+      </div>
+
+      <div class="card inner">
+        <p><strong>2. Update all classroom scripts, then print status</strong></p>
+        <p>Paste the status output in the box at the bottom and click Save. Block 2 already downloads <code>Install-ClassroomExtension.ps1</code>; after status looks good, run block 2b.</p>
+        <pre class="script" id="s2">Set-ExecutionPolicy Bypass -Scope Process -Force
+$base = "https://khomeclassroom.duckdns.org/gate/install"
+$dir = "$env:ProgramFiles\Classroom"
+foreach ($f in @("ClassroomLib.ps1","Sync-Classroom.ps1","Get-ClassroomStatus.ps1","Apply-KioskNow.ps1","Repair-Classroom.ps1","Update-ClassroomScripts.ps1","Install-ClassroomExtension.ps1","Enable-Kiosk.ps1","Disable-Kiosk.ps1","Fix-KioskAccount.ps1","Send-ClassroomScreenshot.ps1")) {
+  Invoke-WebRequest "$base/$f" -OutFile "$dir\$f" -UseBasicParsing
+  Write-Host "updated $f"
+}
+. "$dir\ClassroomLib.ps1"
+Sync-ClassroomOnce
+&amp; "$dir\Get-ClassroomStatus.ps1"</pre>
+        <div class="row"><button class="copy" type="button" data-copy="s2">Copy</button></div>
+      </div>
+
+      <div class="card inner">
+        <p><strong>2b. Install Edge extension (YouTube gate)</strong></p>
+        <p>Do not click the <code>.ps1</code> link in Edge on the student PC — it may be blocked. Copy this block into elevated PowerShell:</p>
+        <pre class="script" id="sExt">Set-ExecutionPolicy Bypass -Scope Process -Force
+$base = "https://khomeclassroom.duckdns.org/gate/install"
+$dir = "$env:ProgramFiles\Classroom"
+Invoke-WebRequest "$base/Install-ClassroomExtension.ps1" -OutFile "$dir\Install-ClassroomExtension.ps1" -UseBasicParsing
+&amp; "$dir\Install-ClassroomExtension.ps1"</pre>
+        <div class="row"><button class="copy" type="button" data-copy="sExt">Copy</button></div>
+      </div>
+
+      <div class="card inner">
+        <p><strong>3. Sign Kaleb out and back in</strong></p>
+        <p>Back / Forward / Home in Edge only appear after the next kiosk launch. After scripts 1–2 succeed, sign out of Kaleb (or james) and sign in as <strong>Kaleb</strong>.</p>
+      </div>
+
+      <div class="card inner">
+        <p><strong>Latest PC status dump</strong></p>
+        <p class="muted" id="dumpMeta">Sign into MeshCentral as an admin to load the last dump saved on the classroom server.</p>
+        <pre class="dump-view" id="latestDump">None yet.</pre>
+      </div>
+
+      <div class="card inner">
+        <p><strong>Download PC repair script</strong></p>
+        <p>Sign into MeshCentral as an admin, then download. On DESKTOP-6RJFNJ4 run it in elevated PowerShell. It writes the matching tokens and applies kiosk. Do not paste the file into chat.</p>
+        <div class="row">
+          <button id="dlRepair" type="button">Download PC repair script</button>
+        </div>
+        <p class="muted" id="repairStatus"></p>
+        <pre class="script" id="s3">Set-ExecutionPolicy Bypass -Scope Process -Force
+&amp; "$env:USERPROFILE\Downloads\Repair-Classroom.ps1"</pre>
+        <div class="row"><button class="copy" type="button" data-copy="s3">Copy</button></div>
+      </div>
+
+      <div class="card inner">
+        <p><strong>Paste PowerShell output here</strong></p>
+        <p>Do not paste passwords. After you click Save, this page and the classroom server keep the dump.</p>
+        <textarea id="dump" class="dump" placeholder="Paste the Get-ClassroomStatus output here…"></textarea>
+        <div class="row">
+          <button id="saveDump" type="button">Save to classroom server</button>
+        </div>
+        <div class="status muted" id="dumpStatus"></div>
+      </div>
+
+      <div class="card inner">
+        <p><strong>First-time install</strong> (already done on DESKTOP-6RJFNJ4)</p>
+        <ol>
+          <li>Unzip <a href="/gate/install/classroom-windows.zip">classroom-windows.zip</a> or copy the scripts with PowerShell block 2</li>
+          <li>Download the MeshCentral <strong>Windows 64-bit</strong> agent from <a href="/">MeshCentral</a> → Students group → Add Agent</li>
+          <li>Elevated PowerShell:</li>
+        </ol>
+        <pre class="script" id="s4">cd $env:USERPROFILE\Downloads\classroom-windows
+Set-ExecutionPolicy Bypass -Scope Process -Force
+.\Install-Classroom.ps1 `
+  -ClassroomHost "khomeclassroom.duckdns.org" `
+  -DeviceToken "&lt;from /home/james/.config/classroom/.env on docker-svr&gt;" `
+  -AdminToken "&lt;from /home/james/.config/classroom/admin_token&gt;" `
+  -MeshAgentPath "$env:USERPROFILE\Downloads\meshagent.exe"</pre>
+        <div class="row"><button class="copy" type="button" data-copy="s4">Copy</button></div>
+        <p class="muted">Do not paste Microsoft passwords into chat. Tokens stay on docker-svr; copy them at the PC. The repair download above fills tokens without copying them by hand.</p>
+      </div>
+
+      <div class="card inner">
+        <p><strong>Individual files</strong> (PowerShell <code>Invoke-WebRequest</code> only on the student PC)</p>
+        <p><a href="/gate/install/ClassroomLib.ps1">ClassroomLib.ps1</a></p>
+        <p><a href="/gate/install/Get-ClassroomStatus.ps1">Get-ClassroomStatus.ps1</a></p>
+        <p><a href="/gate/install/Apply-KioskNow.ps1">Apply-KioskNow.ps1</a></p>
+        <p><a href="/gate/install/Repair-Classroom.ps1">Repair-Classroom.ps1</a></p>
+        <p><a href="/gate/install/Update-ClassroomScripts.ps1">Update-ClassroomScripts.ps1</a></p>
+        <p><a href="/gate/install/Install-ClassroomExtension.ps1">Install-ClassroomExtension.ps1</a></p>
+        <p><a href="/gate/install/Fix-KioskAccount.ps1">Fix-KioskAccount.ps1</a></p>
+        <p><a href="/gate/install/Install-Classroom.ps1">Install-Classroom.ps1</a></p>
+        <p><a href="/gate/install/Sync-Classroom.ps1">Sync-Classroom.ps1</a></p>
+        <p><a href="/gate/install/Enable-Kiosk.ps1">Enable-Kiosk.ps1</a></p>
+        <p><a href="/gate/install/Disable-Kiosk.ps1">Disable-Kiosk.ps1</a></p>
+      </div>
+    </details>
+
+    <details class="os-panel" id="mac">
+      <summary>Mac</summary>
+      <p>Macs use the MeshCentral agent for screen view and remote control. The Windows kiosk and Edge allow-list scripts do not apply here.</p>
+      <ol>
+        <li>On the Mac, sign in with a local admin account (one-time install).</li>
+        <li>Open <a href="/" target="_blank" rel="noopener">MeshCentral</a> and sign in with a classroom admin account.</li>
+        <li>Open the <strong>Students</strong> device group → <strong>Add Agent</strong> → <strong>Apple OSX</strong>.</li>
+        <li>Download the Mac agent and run the installer. Allow screen recording / accessibility if macOS asks.</li>
+        <li>The Mac should show up under <a href="/gate/admin/">Classroom admin → Devices</a>. Use <strong>View</strong> or <strong>Control</strong> there.</li>
+      </ol>
+      <p class="muted">If the download is blocked, copy the MeshCentral Add Agent link on the Mac itself rather than through a phone browser.</p>
+    </details>
+
+    <details class="os-panel" id="android">
+      <summary>Android</summary>
+      <p>Phones and tablets use the MeshCentral Android agent. That agent can <strong>show the screen</strong>, files, and notifications. It cannot tap, swipe, or type — Android does not allow that without a different kind of app. Pixel Watch has no Mesh agent; that is Classroom Watch on the admin page.</p>
+      <p>The dummy Google account phone also needs <strong>Classroom Phone</strong> (sideloaded). That app is the gated browser (same site rules as the PC kiosk). Play Store can install apps, but a new app cannot be opened until a parent allows it on the Phone tab of Classroom admin.</p>
+      <ol>
+        <li>On the phone or tablet, open <a href="/" target="_blank" rel="noopener">MeshCentral</a> and sign in with a classroom admin account, or send the APK from a computer.</li>
+        <li>Open the <strong>Students</strong> device group → <strong>Add Agent</strong> → <strong>Google Android</strong>.</li>
+        <li>Install the APK (sideload). Allow install from this source if Android asks.</li>
+        <li>When you tap <strong>View screen</strong>, Android asks the student to allow screen sharing. That prompt is required. Keep the Mesh agent running so later views can reuse it.</li>
+        <li>The device should show up under <a href="/gate/admin/">Classroom admin → Devices</a>.</li>
+      </ol>
+      <p class="muted">Wear OS / Pixel Watch: install Classroom Watch on the watch. It is not a Mesh agent and will not appear in the Mesh device list.</p>
+    </details>
+  </div>
+  <script>
+    function headers() {
+      const h = { "Content-Type": "application/json" };
+      const t = localStorage.getItem("classroomAdmin") || sessionStorage.getItem("classroomAdmin");
+      if (t) h.Authorization = "Bearer " + t;
+      return h;
+    }
+    function showOs(id) {
+      document.querySelectorAll("details.os-panel").forEach((d) => {
+        d.open = d.id === id;
+      });
+    }
+    function applyHash() {
+      const id = (location.hash || "#windows").replace("#", "") || "windows";
+      if (document.getElementById(id)) showOs(id);
+    }
+    window.addEventListener("hashchange", applyHash);
+    applyHash();
+    document.querySelectorAll("button.copy").forEach((b) => {
+      b.onclick = async () => {
+        const el = document.getElementById(b.dataset.copy);
+        const text = el.innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+          b.textContent = "Copied";
+          setTimeout(() => { b.textContent = "Copy"; }, 1500);
+        } catch (e) {
+          el.focus();
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      };
+    });
+    async function loadDump() {
+      const meta = document.getElementById("dumpMeta");
+      const pre = document.getElementById("latestDump");
+      try {
+        const r = await fetch("/gate/api/v1/diagnostics", { credentials: "same-origin", headers: headers() });
+        if (r.status === 401) {
+          meta.textContent = "Sign into MeshCentral as an admin to load the last dump saved on the classroom server.";
+          return;
+        }
+        if (!r.ok) throw new Error("request failed");
+        const diag = await r.json();
+        pre.textContent = diag.text || "None yet.";
+        meta.textContent = diag.updated
+          ? ("Last saved " + new Date(diag.updated * 1000).toLocaleString())
+          : "No dump saved yet.";
+      } catch (e) {
+        meta.textContent = "Could not load the last dump.";
+      }
+    }
+    document.getElementById("dlRepair").onclick = async () => {
+      const status = document.getElementById("repairStatus");
+      status.textContent = "Downloading…";
+      const r = await fetch("/gate/api/v1/repair.ps1", { credentials: "same-origin", headers: headers() });
+      if (r.status === 401) {
+        status.textContent = "Sign into MeshCentral as an admin first, then try again.";
+        return;
+      }
+      if (!r.ok) { status.textContent = "Download failed."; return; }
+      const blob = await r.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Repair-Classroom.ps1";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      status.textContent = "Saved. Run it in elevated PowerShell on the student PC.";
+    };
+    document.getElementById("saveDump").onclick = async () => {
+      const status = document.getElementById("dumpStatus");
+      const text = document.getElementById("dump").value.trim();
+      if (!text) { status.textContent = "Nothing to save."; return; }
+      status.textContent = "Saving…";
+      try {
+        const r = await fetch("/gate/api/v1/diagnostics", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        if (!r.ok) throw new Error(await r.text());
+        status.textContent = "Saved on the classroom server.";
+        await loadDump();
+      } catch (e) {
+        status.textContent = "Save failed: " + e;
+      }
+    };
+    loadDump();
+  </script>
+</body>
+</html>
