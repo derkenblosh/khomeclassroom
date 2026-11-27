@@ -1,4 +1,5 @@
 debug.keystore
+play-release.keystore
 .gradle/
 .idea/
 .cxx/
